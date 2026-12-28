@@ -15,10 +15,10 @@ denominators.
 
 ## Installation
 
-Version 0.99.0 is a pre-submission development version. It is not yet
-available through Bioconductor's package repository. With R and the matching
-Bioconductor devel release installed, the public source repository can be
-installed with:
+Version 0.99.1 is under Bioconductor review and is not yet available through
+Bioconductor's package repository. It requires R 4.7.0 or later with the
+matching Bioconductor release (3.25, currently the development release). With
+those installed, the public source repository can be installed with:
 
 ```r
 install.packages(c("BiocManager", "remotes"))
@@ -27,43 +27,58 @@ remotes::install_github("ramakrishna-p21/SegStability", build_vignettes = TRUE)
 ```
 
 `BiocStyle` installs the vignette-building packages `knitr` and `rmarkdown`.
-Optional spatial and container adapters have their own suggested dependencies.
+The container adapters are optional. To reproduce the genuine-container
+workflow in the vignette, also install MoleculeExperiment:
+
+```r
+BiocManager::install("MoleculeExperiment")
+```
+
+## Works with Bioconductor containers
+
+Molecules and cell tables are S4Vectors `DataFrame`s. Two optional adapters
+read from Bioconductor containers. Neither guesses IDs from row order.
+
+* `fromMoleculeExperiment()` imports retained molecule IDs from a genuine
+  [MoleculeExperiment](https://bioconductor.org/packages/MoleculeExperiment)
+  object. The container is only the molecule source. You supply the
+  assignments, complete cell census and any ambiguity evidence separately.
+* `geometryFromSpatialFeatureExperiment()` reads keyed polygons from a
+  [SpatialFeatureExperiment](https://bioconductor.org/packages/SpatialFeatureExperiment).
+  It needs an explicit geometry-to-cell map and the cell census. It does not
+  use molecule assignments.
+
+The [vignette](vignettes/SegStability.Rmd) runs the MoleculeExperiment workflow
+end to end, with plots, when that optional package is installed.
 
 ## A small example
 
-The bundled tables describe 24 synthetic molecules and two segmentations.
-No biological interpretation is attached to their coordinates or labels.
+The bundled `segmentationExample` is a `SimpleList` of `DataFrame`s describing
+24 synthetic molecules and two segmentations. No biological interpretation is
+attached to its coordinates or labels. This example needs no optional package.
 
 ```r
 library(SegStability)
 data("segmentationExample", package = "SegStability")
 d <- segmentationExample
+a <- d$assignments
 
-make_partition <- function(side) {
-    a <- d$assignments[[side]]
-    ambiguity <- d$ambiguity[[side]]
-    if (!is.null(ambiguity)) {
-        ambiguity <- S4Vectors::SimpleList(
-            evidence = S4Vectors::DataFrame(ambiguity$evidence),
-            candidates = S4Vectors::DataFrame(ambiguity$candidates))
-    }
-    SegmentationPartition(d$molecules, side, d$cells[[side]],
-                          a$molecule_id, a$status, a$cell_id,
-                          ambiguity = ambiguity)
-}
-
-ss <- SegmentationSet(d$molecules,
-    list(first = make_partition("first"),
-         second = make_partition("second")),
+first <- SegmentationPartition(d$molecules, "first", d$cells$first,
+    a$first$molecule_id, a$first$status, a$first$cell_id,
+    ambiguity = d$ambiguity$first)
+second <- SegmentationPartition(d$molecules, "second", d$cells$second,
+    a$second$molecule_id, a$second$status, a$second$cell_id)
+ss <- SegmentationSet(d$molecules, list(first = first, second = second),
     specimen_id = "synthetic-example")
+
 cmp <- compareSegmentations(ss, "first", "second")
 componentSummary(cmp)[, c("component_id", "component_class")]
 stateStability(cmp, d$states)$global
 ```
 
-Retrieve a stored partition with `ss[["first"]]`, its keyed assignments with
-`assignmentData(ss, "first")`, and stored coordinate declarations with
-`summary(ss)$coordinate_info` or `summary(cmp)$coordinate_info`.
+Retrieve a stored partition with `ss[["first"]]` and its keyed assignments with
+`assignmentData(ss, "first")`. Terms such as *cell census*, *dominance* and
+*unresolved state* are defined in `?segStabilityGlossary`.
 
 ## Further analyses
 
@@ -71,8 +86,7 @@ Retrieve a stored partition with `ss[["first"]]`, its keyed assignments with
 directional support thresholds, while keeping the original denominators.
 Optional `anchorTopology()` and `compareGeometry()` use qualified spatial
 inputs; `replicateAgreement()` compares stochastic segmentation runs on a
-shared molecule universe. MoleculeExperiment and SpatialFeatureExperiment
-adapters require explicit identity, census, and geometry mappings.
+shared molecule universe.
 
 These results describe sensitivity. They do not estimate segmentation
 accuracy, recover lost molecule IDs, or select a biologically correct

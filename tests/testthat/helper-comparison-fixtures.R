@@ -1,5 +1,5 @@
 # Assisted-by: OpenAI Codex
-wp04_set <- function(matrix = base::matrix(c(3L, 0L, 0L, 2L), 2L),
+comparisonSet <- function(matrix = base::matrix(c(3L, 0L, 0L, 2L), 2L),
                      extra = NULL, ids1 = NULL, ids2 = NULL) {
     n1 <- nrow(matrix)
     n2 <- ncol(matrix)
@@ -38,10 +38,10 @@ wp04_set <- function(matrix = base::matrix(c(3L, 0L, 0L, 2L), 2L),
     SegmentationSet(m, list(left = p, right = q), "specimen")
 }
 
-wp04_compare <- function(...) compareSegmentations(wp04_set(...),
+comparisonFixture <- function(...) compareSegmentations(comparisonSet(...),
                                                   "left", "right")
 
-wp04_class_input <- function() {
+comparisonInputs <- function() {
     h <- S4Vectors::Hits(1L, 1L, 2L, 2L)
     S4Vectors::mcols(h) <- S4Vectors::DataFrame(weight = 2,
         fraction_1 = 1, fraction_2 = 1, dominant_1 = TRUE,

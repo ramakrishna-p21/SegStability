@@ -1,6 +1,6 @@
 # Tiny raw-coordinate fixture from validated Phase 7 native 102/Baysor CR3b816afa8-388.
 # Local micrometres; no source repair or reader CRS normalization.
-wp09_oracle_shapes <- function() list(
+referenceGeometryShapes <- function() list(
     sf::st_polygon(list(matrix(c(2496.02490234375, 1856.612548828125, 2489.012451171875,
     1861.7125244140625, 2490.074951171875, 1874.25, 2491.137451171875, 1876.800048828125,
     2491.35009765625, 1885.300048828125, 2501.97509765625, 1888.9124755859375,

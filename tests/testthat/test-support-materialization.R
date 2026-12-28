@@ -1,12 +1,12 @@
 # Assisted-by: OpenAI Codex
 # Independent small-fixture accounting: ordinary tables, no production reducers.
-corrective_support_ratio <- function(a, b) {
+correctiveSupportRatio <- function(a, b) {
     as.numeric(ifelse(b > 0, a / b, NA_real_))
 }
 
-corrective_support_summary <- function(cells, has_states) {
+correctiveSupportSummary <- function(cells, hasStates) {
     mass <- function(name) as.numeric(sum(cells[[name]]))
-    ratio <- corrective_support_ratio
+    ratio <- correctiveSupportRatio
     m <- mass("selected_retained_mass")
     original <- mass("matched_mass")
     own <- mass("assigned_mass")
@@ -26,7 +26,7 @@ corrective_support_summary <- function(cells, has_states) {
                    "unresolved_label_mass", "endpoint_unavailable_cells",
                    "total_estimable_cells", "total_nonestimable_cells",
                    "conditional_estimable_cells", "conditional_nonestimable_cells")) {
-        out[[field]] <- if (has_states) mass(paste0("selected_", field)) else NA_real_
+        out[[field]] <- if (hasStates) mass(paste0("selected_", field)) else NA_real_
     }
     out$conditional_stability <- ratio(out$same_state_mass, out$resolved_mass)
     out$same_state_fraction_of_matched_mass <- ratio(out$same_state_mass, m)
@@ -35,21 +35,21 @@ corrective_support_summary <- function(cells, has_states) {
         eligible <- if (kind == "total_mass") cells$assigned_mass > 0 else
             !is.na(cells$selected_resolved_mass) & cells$selected_resolved_mass > 0
         out[[paste0("mean_cell_", kind, "_stability")]] <-
-            if (has_states && any(eligible)) {
+            if (hasStates && any(eligible)) {
                 mean(cells[[paste0("selected_", kind, "_stability")]][eligible])
             } else NA_real_
     }
     out
 }
 
-corrective_support_cells <- function(w, selected, own, labels, opposite,
-                                     groups, ids, has_states) {
+correctiveSupportCells <- function(w, selected, own, labels, opposite,
+                                     groups, ids, hasStates) {
     n <- nrow(w)
-    ratio <- corrective_support_ratio
+    ratio <- correctiveSupportRatio
     matched <- as.numeric(rowSums(w))
     retained <- as.numeric(rowSums(selected))
     degree <- as.integer(rowSums(w > 0))
-    retained_degree <- as.integer(rowSums(selected > 0))
+    retainedDegree <- as.integer(rowSums(selected > 0))
     dominant <- vapply(seq_len(n), function(i) {
         if (any(w[i, ] > 0)) sum(w[i, ] == max(w[i, ])) else 0L
     }, integer(1))
@@ -59,8 +59,8 @@ corrective_support_cells <- function(w, selected, own, labels, opposite,
         matched_fraction = ratio(matched, own), stringsAsFactors = FALSE)
     c$selected_retained_mass <- retained
     c$selected_removed_mass <- matched - retained
-    c$selected_edge_count <- retained_degree
-    c$selected_removed_edge_count <- degree - retained_degree
+    c$selected_edge_count <- retainedDegree
+    c$selected_removed_edge_count <- degree - retainedDegree
     c$selected_retained_mass_fraction <- ratio(retained, matched)
     c$selected_retained_assigned_fraction <- ratio(retained, own)
     r <- s <- numeric(n)
@@ -85,28 +85,28 @@ corrective_support_cells <- function(w, selected, own, labels, opposite,
         mean_cell_total_mass_stability = total,
         mean_cell_conditional_stability = conditional)
     for (field in names(fields)) c[[paste0("selected_", field)]] <-
-        if (has_states) fields[[field]] else rep(NA_real_, n)
-    if (has_states) c$state <- labels
+        if (hasStates) fields[[field]] else rep(NA_real_, n)
+    if (hasStates) c$state <- labels
     c
 }
 
-test_that("support public tables preserve exact code-built schema, types and values", {
+test_that("support tables keep the exact columns, types and values they are built with", {
     w <- matrix(0L, 6L, 7L)
     w[1:2, 1:2] <- 1L
     w[3L, 3:4] <- c(6L, 4L)
     w[4:5, 5L] <- c(3L, 2L)
     cases <- list(
-        list(w = w, groups = list(c(1L, 1L, 2L, 3L, 3L, 4L),
+        mixed = list(w = w, groups = list(c(1L, 1L, 2L, 3L, 3L, 4L),
                                   c(1L, 1L, 2L, 2L, 3L, 5L, 6L)),
              classes = c("many_to_many", "split", "merge", rep("unmatched", 3L)),
              extra = list(i = c(3L, 3L, NA_integer_), j = c(NA_integer_, NA_integer_, 5L),
                  s1 = c("assigned", "assigned", "unassigned"),
                  s2 = c("unassigned", "unassigned", "assigned"))),
-        list(w = matrix(0L, 2L, 1L), groups = list(1:2, 3L),
+        isolates = list(w = matrix(0L, 2L, 1L), groups = list(1:2, 3L),
              classes = rep("unmatched", 3L), extra = NULL),
-        list(w = matrix(integer(), 0L, 0L), groups = list(integer(), integer()),
+        empty = list(w = matrix(integer(), 0L, 0L), groups = list(integer(), integer()),
              classes = character(), extra = NULL),
-        list(w = matrix(integer(), 0L, 2L), groups = list(integer(), 1:2),
+        right_only = list(w = matrix(integer(), 0L, 2L), groups = list(integer(), 1:2),
              classes = rep("unmatched", 2L), extra = NULL))
     thresholds <- c(0, .01, .025, .05, .1, .2)
     pooled <- c(original_edges = "original_edges", original_matched_mass = "original_matched_mass",
@@ -118,9 +118,10 @@ test_that("support public tables preserve exact code-built schema, types and val
         selected_unresolved_label_mass = "unresolved_label_mass",
         selected_conditional_stability = "conditional_stability",
         selected_same_state_fraction_of_matched_mass = "same_state_fraction_of_matched_mass")
-    for (case in cases) {
+    for (fixture in names(cases)) {
+        case <- cases[[fixture]]
         w <- case$w
-        cmp <- wp04_compare(w, extra = case$extra)
+        cmp <- comparisonFixture(w, extra = case$extra)
         own <- list(as.numeric(rowSums(w)), as.numeric(colSums(w)))
         if (!is.null(case$extra)) {
             own[[1]][3L] <- own[[1]][3L] + 2
@@ -135,10 +136,12 @@ test_that("support public tables preserve exact code-built schema, types and val
                 c("left", "right")) else NULL
             before <- serialize(cmp, NULL)
             result <- supportSensitivity(cmp, states = states)
-            expect_s4_class(result, "DataFrame")
-            expect_identical(nrow(result), 12L)
-            expect_identical(result$direction, rep(c("left", "right"), each = 6L))
-            expect_identical(result$threshold, rep(thresholds, 2L))
+            run <- sprintf("%s, states=%s", fixture, has)
+            expect_true(isS4(result) && methods::is(result, "DataFrame"), info = run)
+            expect_identical(nrow(result), 12L, info = run)
+            expect_identical(result$direction, rep(c("left", "right"), each = 6L),
+                             info = run)
+            expect_identical(result$threshold, rep(thresholds, 2L), info = run)
             for (row in seq_len(nrow(result))) {
                 side <- (row - 1L) %/% 6L + 1L
                 threshold <- thresholds[(row - 1L) %% 6L + 1L]
@@ -147,21 +150,34 @@ test_that("support public tables preserve exact code-built schema, types and val
                     if (w[i, j] < threshold * own[[side]][if (side == 1L) i else j])
                         selected[i, j] <- 0L
                 }
-                cells <- lapply(1:2, function(s) corrective_support_cells(
+                cells <- lapply(1:2, function(s) correctiveSupportCells(
                     if (s == 1L) w else t(w), if (s == 1L) selected else t(selected),
                     own[[s]], labs[[s]], labs[[3L - s]], case$groups[[s]], ids[[s]], has))
-                summaries <- lapply(cells, corrective_support_summary, has_states = has)
+                summaries <- lapply(cells, correctiveSupportSummary, hasStates = has)
                 scalar <- summaries[[side]]
-                expect_identical(colnames(result), c("direction", "threshold", "states_supplied",
-                                                     names(scalar), "cells", "components"))
-                expect_identical(result$states_supplied[row], has)
-                for (field in names(scalar)) expect_identical(result[[field]][row], scalar[[field]])
+                directions <- c("left", "right")
+                context <- sprintf("%s, direction=%s, threshold=%g",
+                                   run, directions[side], threshold)
+                if (row == 1L) {
+                    expect_identical(colnames(result), c("direction", "threshold",
+                        "states_supplied", names(scalar), "cells", "components"),
+                        info = context)
+                }
+                summary <- c(list(states_supplied = has), scalar)
+                record <- lapply(names(summary), function(field) result[[field]][row])
+                names(record) <- names(summary)
+                expect_identical(record, summary, info = paste(context, "summary"))
+
                 actual <- result$cells[[row]]
-                expect_s4_class(actual, "SimpleList")
-                expect_identical(names(actual), c("left", "right"))
+                expect_true(isS4(actual) && methods::is(actual, "SimpleList"),
+                            info = paste(context, "sides"))
+                expect_identical(names(actual), directions, info = paste(context, "sides"))
                 for (s in 1:2) {
-                    expect_identical(colnames(actual[[s]]), names(cells[[s]]))
-                    for (field in names(cells[[s]])) expect_identical(actual[[s]][[field]], cells[[s]][[field]])
+                    table <- actual[[s]]
+                    columns <- lapply(seq_along(table), function(i) table[[i]])
+                    names(columns) <- colnames(table)
+                    expect_identical(columns, as.list(cells[[s]]),
+                                     info = paste(context, "cells", directions[s]))
                 }
                 expected <- list(component_id = seq_along(case$classes),
                     n_segmentation_1 = tabulate(case$groups[[1]], length(case$classes)),
@@ -169,7 +185,7 @@ test_that("support public tables preserve exact code-built schema, types and val
                     component_class = case$classes)
                 for (s in 1:2) {
                     groups <- lapply(seq_along(case$classes), function(k)
-                        corrective_support_summary(cells[[s]][case$groups[[s]] == k, , drop = FALSE], has))
+                        correctiveSupportSummary(cells[[s]][case$groups[[s]] == k, , drop = FALSE], has))
                     for (field in names(summaries[[s]])) {
                         expected[[paste0("selected_", field, "_", s)]] <-
                             vapply(groups, `[[`, summaries[[s]][[field]], field)
@@ -180,12 +196,16 @@ test_that("support public tables preserve exact code-built schema, types and val
                         expected[[key]] <- vapply(groups, `[[`, scalar[[pooled[[key]]]], pooled[[key]])
                 }
                 components <- result$components[[row]]
-                expect_s4_class(components, "DataFrame")
-                expect_identical(nrow(components), length(case$classes))
-                expect_identical(colnames(components), names(expected))
-                for (field in names(expected)) expect_identical(components[[field]], unname(expected[[field]]))
+                expect_true(isS4(components) && methods::is(components, "DataFrame"),
+                            info = paste(context, "components"))
+                expect_identical(nrow(components), length(case$classes),
+                                 info = paste(context, "components"))
+                columns <- lapply(seq_along(components), function(i) components[[i]])
+                names(columns) <- colnames(components)
+                expect_identical(columns, lapply(expected, unname),
+                                 info = paste(context, "components"))
             }
-            expect_identical(serialize(cmp, NULL), before)
+            expect_identical(serialize(cmp, NULL), before, info = run)
         }
     }
 })

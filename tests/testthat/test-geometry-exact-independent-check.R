@@ -1,7 +1,7 @@
 # Assisted-by: OpenAI Codex
 # Independently enumerated with Python fractions.Fraction.from_float.
 # Exact rational objectives of the unmodified binary doubles, no tolerance.
-test_that("exact rational tiny-graph oracle distinguishes rounded totals", {
+test_that("an exact-fraction calculation on a tiny graph tells apart totals that rounding would merge", {
     cases <- list(
     list(q = c(1L, 1L, 2L, 2L),
          s = c(1L, 2L, 1L, 2L),
@@ -136,8 +136,9 @@ test_that("exact rational tiny-graph oracle distinguishes rounded totals", {
              5.5511151231257827e-17, 0.29999999999999999),
          expected = c(1L, 3L, 6L))
     )
-    for (case in cases) {
+    lapply(cases, function(case) {
         expect_identical(SegStability:::.geometryMatching(case$q, case$s, case$w),
                          case$expected)
-    }
+        NULL
+    })
 })

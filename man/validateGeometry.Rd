@@ -31,20 +31,20 @@ and ineligible; these findings alone never cause strict mode to throw.}
 }
 \value{
 A DataFrame with character check, status, severity and message
-  columns.
-  Missing census geometry is UNKNOWN/note; absent geometry
-  NOT_APPLICABLE/note.
-  Supplied geometry without optional sf is unchecked UNKNOWN/warning.
-  Unknown/duplicate IDs, unsupported types and known conflicts are
-  FAIL/error.
-  Geographic planar area is unchecked. Declaration consistency alone cannot
-  attest source linkage or registration.
+columns.
+Missing census geometry is UNKNOWN/note; absent geometry
+NOT_APPLICABLE/note.
+Supplied geometry without optional sf is unchecked UNKNOWN/warning.
+Unknown/duplicate IDs, unsupported types and known conflicts are
+FAIL/error.
+Geographic planar area is unchecked. Declaration consistency alone cannot
+attest source linkage or registration.
 }
 \description{
 Geometry is external to core objects. Polygons, multipolygons and holes are
 supported; overlaps are allowed. Cell IDs are matched exactly to the complete
 census. No geometry is repaired, buffered, clipped, simplified or
-  transformed.
+transformed.
 }
 \details{
 Per-cell check labels geometry.cell[i] refer to original census row i.

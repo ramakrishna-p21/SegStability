@@ -4,7 +4,9 @@ test_that("bundled ovrlpy summary is parseable and internally consistent", {
     path <- system.file("extdata", "validation",
         "ovrlpy_validation_summary.csv", package = "SegStability")
     expect_true(nzchar(path))
-    record <- read.csv(path, colClasses = "character")
+    record <- S4Vectors::DataFrame(read.csv(path, colClasses = "character",
+        na.strings = character(0), check.names = FALSE))
+    expect_s4_class(record, "DFrame")
     expect_named(record, c("key", "value", "evidence"))
     expect_false(anyDuplicated(record$key) > 0L)
     expect_false(anyNA(record$key) || anyNA(record$value))
@@ -25,7 +27,7 @@ test_that("bundled ovrlpy summary is parseable and internally consistent", {
         count("baysor_ambiguous"), count("roi_universe_size"))
     expect_equal(count("shared_mass"), count("status_assigned_assigned"))
 
-    for (side in c("vendor", "baysor")) {
+    lapply(c("vendor", "baysor"), function(side) {
         levels <- c("0", "0.01", "0.025", "0.05", "0.1", "0.2")
         edges <- vapply(levels, function(level)
             count(paste0("support_", side, "_", level,
@@ -38,7 +40,8 @@ test_that("bundled ovrlpy summary is parseable and internally consistent", {
         expect_true(all(diff(edges) <= 0))
         expect_true(all(diff(mass) <= 0))
         expect_true(all(mass <= count("shared_mass")))
-    }
+        NULL
+    })
     hashes <- values[grepl("^sha256_", names(values))]
     expect_true(all(grepl("^[0-9a-f]{64}$", hashes)))
 })

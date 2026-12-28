@@ -1,6 +1,6 @@
 # Assisted-by: OpenAI Codex
-test_that("the frozen class and internal constructor represent census isolates", {
-    args <- wp04_class_input()
+test_that("Comparison construction retains cells without correspondence edges", {
+    args <- comparisonInputs()
     x <- do.call(SegStability:::.newComparison, args)
     expect_s4_class(x, "SegmentationComparison")
     expect_true(validObject(x))
@@ -27,7 +27,7 @@ test_that("the frozen class and internal constructor represent census isolates",
 })
 
 test_that("malformed direct comparison objects fail structural validity", {
-    x <- do.call(SegStability:::.newComparison, wp04_class_input())
+    x <- do.call(SegStability:::.newComparison, comparisonInputs())
     bad <- function(slot, value) {
         y <- x
         slot(y, slot) <- value
@@ -43,6 +43,10 @@ test_that("malformed direct comparison objects fail structural validity", {
         S4Vectors::mcols(h)$weight <- w
         bad("edges", h)
     }
+    for (w in list(structure(2L, class = "count"), array(2L, 1L))) {
+        S4Vectors::mcols(h)$weight <- w
+        bad("edges", h)
+    }
     h <- x@edges[c(1L, 1L)]
     bad("edges", h)
     h <- S4Vectors::Hits(1L, 1L, 3L, 2L)
@@ -54,27 +58,30 @@ test_that("malformed direct comparison objects fail structural validity", {
     c <- x@cell_summary_1
     c$component_id[1L] <- 9L
     bad("cell_summary_1", c)
+    c$component_id <- structure(1:2, class = "component")
+    bad("cell_summary_1", c)
     c <- x@components
     c$component_class[1L] <- "one_to_one_like"
     bad("components", c)
     a <- x@assignment_summary
     a$n_molecules[1L] <- 3
     bad("assignment_summary", a)
-    for (column in c("fraction_1", "dominant_1", "reciprocal_dominant")) {
+    lapply(c("fraction_1", "dominant_1", "reciprocal_dominant"), function(column) {
         h <- x@edges
         S4Vectors::mcols(h)[[column]] <- NA
         bad("edges", h)
-    }
+        NULL
+    })
     h <- x@edges
     S4Vectors::mcols(h)$fraction_1 <- 0.5
     bad("edges", h)
-    y <- wp04_compare()
+    y <- comparisonFixture()
     y@edges <- y@edges[2:1]
     expect_false(isTRUE(validObject(y, test = TRUE)))
 })
 
-test_that("exact counts support the frozen upper boundary without ID coercion", {
-    args <- wp04_class_input()
+test_that("Counts remain exact at the supported upper limit without coercing IDs", {
+    args <- comparisonInputs()
     args$universe_size <- 2^53
     args$assignment_summary$n_molecules[1L] <- 2^53
     for (nm in c("cell_summary_1", "cell_summary_2")) {

@@ -93,10 +93,10 @@ retained.}
 }
 \value{
 SegmentationPartition() returns a validated SegmentationPartition.
-  cellCensus() returns the full cell DataFrame; assignmentStatus() returns
-  semantic character statuses in universe order; ambiguityData() returns a
-  SimpleList with index-based evidence and molecule-to-cell Hits.
-  provenance() and runMetadata() return their respective SimpleLists.
+cellCensus() returns the full cell DataFrame; assignmentStatus() returns
+semantic character statuses in universe order; ambiguityData() returns a
+SimpleList with index-based evidence and molecule-to-cell Hits.
+provenance() and runMetadata() return their respective SimpleLists.
 }
 \description{
 Represent a segmentation with an explicit cell census, exactly aligned
@@ -105,50 +105,50 @@ descriptive sensitivity analysis; they do not score segmentation accuracy.
 }
 \details{
 Molecule and cell identifiers support base integer and character,
-  and certified exact paths for S4Vectors LLint and optional bit64 integer64.
-  Ordinary double, logical, factor, complex, raw, missing and empty
-  identifiers
-  are rejected. Matching requires the same family and never converts IDs
-  through ordinary double. Original cell IDs and census order are preserved,
-  including cells with no molecules. No cell ID is an implicit sentinel.
+and certified exact paths for S4Vectors LLint and optional bit64 integer64.
+Ordinary double, logical, factor, complex, raw, missing and empty
+identifiers
+are rejected. Matching requires the same family and never converts IDs
+through ordinary double. Original cell IDs and census order are preserved,
+including cells with no molecules. No cell ID is an implicit sentinel.
 
-  For v0.99, feature IDs support base character only. Missing and empty
-  values
-  fail; whitespace, spelling, case and Unicode sequences are preserved
-  without
-  normalization. There is no automatic conversion from other types. Repeated
-  features across molecules are valid; internal dictionary entries are unique
-  in first-occurrence order and map deterministically to integer feature
-  indices.
+For v0.99, feature IDs support base character only. Missing and empty
+values
+fail; whitespace, spelling, case and Unicode sequences are preserved
+without
+normalization. There is no automatic conversion from other types. Repeated
+features across molecules are valid; internal dictionary entries are unique
+in first-occurrence order and map deterministically to integer feature
+indices.
 
-  Construction verifies exact molecule membership and reorders assignments
-  once to the supplied universe order. Assignment-side molecule IDs are then
-  discarded. Internal status codes and positional indices are implementation
-  details; use the accessors. Do not mutate scientific core slots.
+Construction verifies exact molecule membership and reorders assignments
+once to the supplied universe order. Assignment-side molecule IDs are then
+discarded. Internal status codes and positional indices are implementation
+details; use the accessors. Do not mutate scientific core slots.
 
-  Ambiguity input uses external IDs. Its evidence table has molecule_id,
-  candidate_count (nonnegative whole count or NA), and candidate_ids_known
-  (nonmissing logical). Its candidates table has molecule_id and cell_id.
-  Both tables use the same ID families as their universe/census. Candidate
-  pairs must be unique. Known sets are complete and counts must agree;
-  omitted known counts are derived from the supplied set. Count-only evidence
-  has a known count and FALSE known flag; entirely unknown evidence has NA
-  count and FALSE flag. Omitted evidence for ambiguous molecules remains
-  entirely unknown. No candidate identities are fabricated. Counts do not
-  impose an additional biological threshold on unresolved assignments.
+Ambiguity input uses external IDs. Its evidence table has molecule_id,
+candidate_count (nonnegative whole count or NA), and candidate_ids_known
+(nonmissing logical). Its candidates table has molecule_id and cell_id.
+Both tables use the same ID families as their universe/census. Candidate
+pairs must be unique. Known sets are complete and counts must agree;
+omitted known counts are derived from the supplied set. Count-only evidence
+has a known count and FALSE known flag; entirely unknown evidence has NA
+count and FALSE flag. Omitted evidence for ambiguous molecules remains
+entirely unknown. No candidate identities are fabricated. Counts do not
+impose an additional biological threshold on unresolved assignments.
 
-  Internal version 1 SHA-256 fingerprints bind ordered molecule/feature
-  identity
-  and ordered census/assignment/ambiguity content. Canonical encoding uses
-  framed fields, exact decimal integer keys, ID-family tags and missingness
-  tags. Character text is encoded in UTF-8 without normalization; byte-marked
-  strings retain their bytes. Census and universe order affect the digest;
-  candidate input order does not. Optional molecule/cell metadata, run
-  metadata
-  and provenance are outside this identity/assignment digest scope.
-  Fingerprints
-  establish neither source authenticity nor provenance. Structural validity
-  checks fingerprint fields without repeating expensive source-ID matching.
+Internal version 1 SHA-256 fingerprints bind ordered molecule/feature
+identity
+and ordered census/assignment/ambiguity content. Canonical encoding uses
+framed fields, exact decimal integer keys, ID-family tags and missingness
+tags. Character text is encoded in UTF-8 without normalization; byte-marked
+strings retain their bytes. Census and universe order affect the digest;
+candidate input order does not. Optional molecule/cell metadata, run
+metadata
+and provenance are outside this identity/assignment digest scope.
+Fingerprints
+establish neither source authenticity nor provenance. Structural validity
+checks fingerprint fields without repeating expensive source-ID matching.
 }
 \section{Slots}{
 
@@ -159,9 +159,9 @@ Molecule and cell identifiers support base integer and character,
 
 \item{\code{status}}{Internal integer status enum in universe order.}
 
-\item{\code{cell_index}}{Integer census row for assigned molecules, NA otherwise.}
+\item{\code{cell_index}}{Census row of assigned molecules, else NA.}
 
-\item{\code{ambiguity}}{SimpleList containing evidence DataFrame and candidate Hits.}
+\item{\code{ambiguity}}{SimpleList of evidence DataFrame and candidate Hits.}
 
 \item{\code{run_metadata}}{Structured run metadata SimpleList.}
 

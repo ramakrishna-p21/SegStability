@@ -1,7 +1,7 @@
 Package: SegStability
 Type: Package
 Title: Descriptive Segmentation Sensitivity in Spatial Transcriptomics
-Version: 0.99.0
+Version: 0.99.1
 Authors@R: person("Rama Krishna", "Pudota",
     email = "ramakrishnapudota36@gmail.com", role = c("aut", "cre"),
     comment = c(ORCID = "0009-0009-2804-8915"))
@@ -16,7 +16,7 @@ Description: Quantifies correspondence between alternative cell segmentations
     accuracy or establish biological ground truth.
 License: Artistic-2.0
 Encoding: UTF-8
-Depends: R (>= 4.6.0)
+Depends: R (>= 4.7.0)
 biocViews: Spatial, Transcriptomics, SingleCell, DataRepresentation
 Imports:
     methods,

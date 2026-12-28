@@ -1,6 +1,6 @@
 # Assisted-by: OpenAI Codex
 # Test-only acceptance probe; this is not a production ID utility or API.
-id_lab_validate <- function(x) {
+idLabValidate <- function(x) {
     kind <- as.character(class(x))
     allowed <- identical(kind, "integer") || identical(kind, "character") ||
         (identical(kind, "LLint") && isS4(x)) ||
@@ -22,20 +22,20 @@ id_lab_validate <- function(x) {
     invisible(x)
 }
 
-id_lab_large_values <- function() {
+idLabLargeValues <- function() {
     c("9007199254740993", "9007199254740992", "9223372036854775807",
       "-9223372036854775807", "0", "9007199254740994",
       "9223372036854775806", "-1", "-9223372036854775806")
 }
 
-id_lab_fixture <- function(kind) {
+idLabFixture <- function(kind) {
     values <- switch(kind,
         integer = c("2", "2147483647", "-2147483647", "0"),
         character = c("b", "a",
             "550e8400-e29b-41d4-a716-446655440000",
             "550e8400-e29b-41d4-a716-446655440001",
             "9223372036854775809", "9223372036854775810", "001", "1"),
-        id_lab_large_values()
+        idLabLargeValues()
     )
     x <- switch(kind,
         integer = as.integer(values),
@@ -53,7 +53,7 @@ id_lab_fixture <- function(kind) {
 
 # Character values and bit-exact identity avoid numeric assertion tolerance.
 # Serialization format itself can vary with ALTREP storage of identical integers.
-expect_id_lab_exact <- function(actual, expected) {
+expectIdLabExact <- function(actual, expected) {
     expect_identical(class(actual), class(expected))
     expect_identical(as.character(actual), as.character(expected))
     expect_true(identical(actual, expected, num.eq = FALSE, single.NA = FALSE))

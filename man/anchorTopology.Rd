@@ -25,15 +25,15 @@ match a common declaration. Registration/source evidence remains unchecked.}
 }
 \value{
 A SimpleList with anchors (DataFrame), cells (named SimpleList of
-  complete cell-summary DataFrames), edges (complete Hits with augmented
-  metadata), validation (comparison/coordinates/named geometry reports) and
-  window (the validated input). Anchors contain edge_index, typed cell_id_1
-  and cell_id_2, integer fan_out and fan_in, and character anchor_topology.
-  Cells add geometry_present, geometry_status, geometry_reason,
-  geometry_eligible, strict_interior, selection_stratum, interior_anchor,
-  anchor_topology and side-1 fan_out or side-2 fan_in. Edges add
-  geometry_eligible, interior_edge, interior_anchor, fan_out, fan_in and
-  anchor_topology. Original census and canonical edge order are preserved.
+complete cell-summary DataFrames), edges (complete Hits with augmented
+metadata), validation (comparison/coordinates/named geometry reports) and
+window (the validated input). Anchors contain edge_index, typed cell_id_1
+and cell_id_2, integer fan_out and fan_in, and character anchor_topology.
+Cells add geometry_present, geometry_status, geometry_reason,
+geometry_eligible, strict_interior, selection_stratum, interior_anchor,
+anchor_topology and side-1 fan_out or side-2 fan_in. Edges add
+geometry_eligible, interior_edge, interior_anchor, fan_out, fan_in and
+anchor_topology. Original census and canonical edge order are preserved.
 }
 \description{
 Select unique reciprocal dominant edges of a complete molecule correspondence
@@ -43,31 +43,31 @@ truth, segmentation accuracy or method superiority.
 }
 \details{
 Geometry validation is reused without repair. Missing geometry is
-  unavailable;
-  invalid, empty, nonfinite or nonpositive-area geometry is ineligible;
-  UNKNOWN backend prerequisites remain unchecked. These cells and all edges
-  are retained. Geometry properties not checked remain NA, and only proven
-  eligible interior cells contribute to anchors or fans. Unsupported types,
-  malformed or unknown IDs and known declaration conflicts stop analysis.
+unavailable;
+invalid, empty, nonfinite or nonpositive-area geometry is ineligible;
+UNKNOWN backend prerequisites remain unchecked. These cells and all edges
+are retained. Geometry properties not checked remain NA, and only proven
+eligible interior cells contribute to anchors or fans. Unsupported types,
+malformed or unknown IDs and known declaration conflicts stop analysis.
 
 Strict interior compares the complete polygon bbox to all four bounds using
-  strict inequalities. Boundary-touching, crossing and outside polygons are
-  non-interior. Holes and all multipolygon parts are retained. Interior
-  status
-  does not certify independence from unavailable exterior molecule context.
+strict inequalities. Boundary-touching, crossing and outside polygons are
+non-interior. Holes and all multipolygon parts are retained. Interior
+status
+does not certify independence from unavailable exterior molecule context.
 
 Fan-out counts eligible interior side-2 cells whose unique complete-graph
-  dominant side-1 partner is the anchor's side-1 cell. Fan-in reverses these
-  roles. Both endpoints of each contributing relation must be interior, but
-  contributing relations need not be reciprocal. Classes are exactly
-  one_to_one_like (1,1), split_like (>1,1), merge_like (1,>1),
-  complex (>1,>1).
-  Non-anchor topology is undefined. Selection strata distinguish isolates,
-  ties, nonreciprocity, reciprocal unavailable/ineligible/unchecked geometry,
-  reciprocal non-interior pairs and interior anchors. No adjacency or
-  distance
-  predicate, support filter or state input changes the complete primary
-  graph.
+dominant side-1 partner is the anchor's side-1 cell. Fan-in reverses these
+roles. Both endpoints of each contributing relation must be interior, but
+contributing relations need not be reciprocal. Classes are exactly
+one_to_one_like (1,1), split_like (>1,1), merge_like (1,>1),
+complex (>1,>1).
+Non-anchor topology is undefined. Selection strata distinguish isolates,
+ties, nonreciprocity, reciprocal unavailable/ineligible/unchecked geometry,
+reciprocal non-interior pairs and interior anchors. No adjacency or
+distance
+predicate, support filter or state input changes the complete primary
+graph.
 }
 \examples{
 if (requireNamespace("sf", quietly = TRUE)) {
@@ -81,7 +81,7 @@ if (requireNamespace("sf", quietly = TRUE)) {
     ring <- rbind(c(1, 1), c(2, 1), c(2, 2), c(1, 2), c(1, 1))
     shape <- sf::st_sfc(sf::st_polygon(list(ring)))
     geometry <- list(first = sf::st_sf(cell_id = "x", geometry = shape),
-                     second = sf::st_sf(cell_id = "a", geometry = shape))
+        second = sf::st_sf(cell_id = "a", geometry = shape))
     info <- S4Vectors::SimpleList(units = "micrometres", origin = c(0, 0),
         axis_directions = c("right", "up"),
         transforms = S4Vectors::SimpleList(), registration = "common XY",

@@ -11,21 +11,21 @@
     byte <- Encoding(x) == "bytes"
     x[!byte] <- enc2utf8(x[!byte])
     paste0(ifelse(missing, "N", ifelse(byte, "B", "V")),
-           nchar(x, type = "bytes"), ":", x, collapse = "")
+        nchar(x, type = "bytes"), ":", x, collapse = "")
 }
 
 .fingerprint <- function(domain, fields) {
     records <- vapply(seq_along(fields), function(i) {
         x <- fields[[i]]
         paste0(.frameValues(names(fields)[i]), length(x), ":",
-               .frameValues(unname(as.character(x))))
+            .frameValues(unname(as.character(x))))
     }, character(1))
     bytes <- charToRaw(paste0("SegStability:1:", .frameValues(domain),
-                             paste0(records, collapse = "")))
+        paste0(records, collapse = "")))
     S4Vectors::SimpleList(fingerprint_version = "1",
         fingerprint_algorithm = "sha256",
         fingerprint_value = digest::digest(bytes, algo = "sha256",
-                                            serialize = FALSE))
+            serialize = FALSE))
 }
 
 .universeFingerprint <- function(molecules, features) {
@@ -36,13 +36,13 @@
         feature_index = molecules$feature_index))
 }
 
-.assignmentFingerprint <- function(universe_fingerprint, cells, status,
-                                    cell_index, ambiguity) {
+.assignmentFingerprint <- function(universeFingerprint, cells, status,
+    cellIndex, ambiguity) {
     .fingerprint("assignment", list(
-        universe_fingerprint = universe_fingerprint,
+        universe_fingerprint = universeFingerprint,
         cell_family = .idFamily(cells$cell_id),
         cell_id = .idKeys(cells$cell_id), status = status,
-        cell_index = cell_index,
+        cell_index = cellIndex,
         ambiguous_molecule = ambiguity$evidence$molecule_index,
         candidate_count = ambiguity$evidence$candidate_count,
         candidate_ids_known = ambiguity$evidence$candidate_ids_known,

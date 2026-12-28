@@ -66,11 +66,13 @@ denominators, directional dominance and structural components. Results do
 not establish biological truth or rank segmentation accuracy.
 }
 \details{
-Create results with \code{\link[=compareSegmentations]{compareSegmentations()}}; there is no public
-comparison constructor or replacement API. Query and subject indices in
-the Hits returned by correspondenceEdges() refer to the full side-1 and
-side-2 census rows. Edges are unique positive pairs sorted by query then
-subject. External cell IDs remain lossless in the side tables.
+Create results with
+\code{\link[=compareSegmentations]{compareSegmentations()}};
+there is no public comparison constructor or replacement API. Query and
+subject indices in the Hits returned by correspondenceEdges() refer to
+the full side-1 and side-2 census rows. Edges are unique positive pairs
+sorted by query then subject. External cell IDs remain lossless in the
+side tables.
 
 Edge metadata columns are weight, fraction_1, fraction_2, dominant_1,
 dominant_2, unique_dominant_1, unique_dominant_2 and reciprocal_dominant.
@@ -113,7 +115,7 @@ serialization semantics apply, including reference-valued ancillary data.
 }
 \examples{
 m <- S4Vectors::DataFrame(molecule_id = c("m1", "m2"),
-                         feature_id = c("g", "g"))
+    feature_id = c("g", "g"))
 p <- SegmentationPartition(m, "left",
     S4Vectors::DataFrame(cell_id = c("x", "empty")),
     m$molecule_id, c("assigned", "assigned"), c("x", "x"))
@@ -133,5 +135,6 @@ provenance(cmp)
 summary(cmp)
 }
 \seealso{
-\code{\link[=compareSegmentations]{compareSegmentations()}}, \code{\link[=SegmentationSet]{SegmentationSet()}}
+\code{\link[=compareSegmentations]{compareSegmentations()}},
+\code{\link[=SegmentationSet]{SegmentationSet()}}
 }

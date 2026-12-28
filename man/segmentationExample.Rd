@@ -5,19 +5,27 @@
 \alias{segmentationExample}
 \title{Small synthetic molecule assignments for two segmentations}
 \format{
-A named list with five entries:
+An \link[S4Vectors:SimpleList-class]{S4Vectors::SimpleList} with five entries:
 \describe{
-\item{molecules}{A data.frame with molecule_id, feature_id and toy x/y
-coordinates. Row order defines the shared universe.}
-\item{cells}{A named list of full cell-census data.frames, each with
-cell_id.}
-\item{assignments}{A named list of data.frames with molecule_id, status
-and cell_id. Every molecule appears once on each side; unresolved cell_id
-values are missing.}
-\item{ambiguity}{A named list with first-side evidence and candidates
-tables keyed by molecule_id; second-side evidence is NULL.}
-\item{states}{A named list of categorical cell-state vectors keyed by
-census cell_id. Missing values mean an unresolved label.}
+\item{molecules}{A
+\link[S4Vectors:DataFrame-class]{S4Vectors::DataFrame}
+with molecule_id, feature_id and toy x/y coordinates. Row order defines
+the shared universe.}
+\item{cells}{A SimpleList named \code{first} and \code{second} of full
+cell-census DataFrames, each with cell_id. The censuses include the
+empty cells a0 and b0.}
+\item{assignments}{A SimpleList named \code{first} and \code{second} of
+DataFrames with molecule_id, status and cell_id. Every molecule appears
+once on each side; unresolved cell_id values are \code{NA_character_}.}
+\item{ambiguity}{A SimpleList named \code{first} and
+\code{second}. \code{first} is a SimpleList with \code{evidence} and
+\code{candidates} DataFrames keyed by molecule_id. \code{second} is an
+explicit \code{NULL}: no ambiguity evidence was supplied for that side.}
+\item{states}{A plain named list (the wrapper read by
+\code{\link[=stateStability]{stateStability()}})
+of \code{first} and \code{second} DataFrames with cell_id and state, one row per
+census cell. A missing state (\code{NA_character_}) means an unresolved
+label.}
 }
 }
 \usage{
@@ -31,12 +39,20 @@ The first segmentation has one ambiguous molecule with two known candidate
 cells. The tables also contain assigned and unassigned molecules, a split,
 a merge, and cells with no correspondence.
 }
+\details{
+Earlier development versions stored plain lists of \code{data.frame}s and named
+state vectors. Look up a state with
+\code{states$first$state[match("a1", states$first$cell_id)]}. The scientific
+content is unchanged. See \link{segStabilityGlossary} for terms.
+}
 \examples{
 data(segmentationExample)
 names(segmentationExample)
 table(segmentationExample$assignments$first$status)
+segmentationExample$states$first
 }
 \seealso{
-\code{\link[=SegmentationPartition]{SegmentationPartition()}}, \code{\link[=SegmentationSet]{SegmentationSet()}}
+\code{\link[=SegmentationPartition]{SegmentationPartition()}},
+\code{\link[=SegmentationSet]{SegmentationSet()}}
 }
 \keyword{datasets}

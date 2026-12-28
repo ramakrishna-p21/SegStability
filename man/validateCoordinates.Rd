@@ -28,9 +28,9 @@ coordinate values and declaration consistency checks.}
 }
 \value{
 A DataFrame with character check, status, severity and message
-  columns.
-  Absent coordinates are NOT_APPLICABLE/note. Malformed supplied coordinates
-  are FAIL/error. Matching values/declarations do not attest registration.
+columns.
+Absent coordinates are NOT_APPLICABLE/note. Malformed supplied coordinates
+are FAIL/error. Matching values/declarations do not attest registration.
 }
 \description{
 Finite base numeric/double or integer spatial measurements are accepted.

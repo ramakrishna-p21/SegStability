@@ -1,6 +1,6 @@
 # Assisted-by: OpenAI Codex
-test_that("set owns the frozen universe and preserves independent partitions", {
-    x <- wp03_set()
+test_that("The set shares one molecule universe across independent partitions", {
+    x <- setFixture()
     expect_s4_class(x, "SegmentationSet")
     expect_true(methods::validObject(x))
     expect_identical(sort(methods::slotNames(x)), sort(c("molecules", "features",
@@ -9,7 +9,7 @@ test_that("set owns the frozen universe and preserves independent partitions", {
         "schema_version", "metadata")))
     expect_s4_class(x@segmentations, "SimpleList")
     expect_identical(segmentationNames(x), c("native", "other"))
-    expect_identical(moleculeData(x), wp02_molecules())
+    expect_identical(moleculeData(x), moleculeFixture())
     expect_identical(featureData(x)$feature_id, c("g1", "g2"))
     expect_identical(cellCensus(x@segmentations$native)$cell_id,
                      c("c1", "c0", "unused"))
@@ -22,62 +22,68 @@ test_that("set owns the frozen universe and preserves independent partitions", {
     expect_identical(x@schema_version, "1")
     expect_false(any(c("molecules", "molecule_id", "features") %in%
         methods::slotNames(x@segmentations$native)))
-    one <- wp03_set(segmentations = list(native = wp02_partition()))
+    one <- setFixture(segmentations = list(native = partitionFixture()))
     expect_identical(segmentationNames(one), "native")
-    reversed <- wp03_set(segmentations = rev(x@segmentations))
+    reversed <- setFixture(segmentations = rev(x@segmentations))
     expect_identical(segmentationNames(reversed), c("other", "native"))
     expect_identical(reversed@universe_fingerprint, x@universe_fingerprint)
 })
 
 test_that("set constructor enforces exact scalar identity and collection names", {
-    for (id in list(character(), c("a", "b"), NA_character_, "", 1L)) {
-        expect_error(wp03_set(specimen_id = id), "specimen_id")
-    }
-    for (p in list(list(), S4Vectors::SimpleList(), list(wp02_partition()),
-        setNames(list(wp02_partition()), ""),
-        setNames(list(wp02_partition()), NA_character_),
-        list(native = wp02_partition(), native = wp02_partition()),
-        list(alias = wp02_partition()), list(native = 1L))) {
-        expect_error(wp03_set(segmentations = p))
-    }
-    expect_error(wp03_set(segmentations = wp02_partition()), "list")
-    for (field in c("coordinate_info", "metadata", "provenance")) {
+    lapply(list(character(), c("a", "b"), NA_character_, "", 1L), function(id) {
+        expect_error(setFixture(specimen_id = id), "specimen_id")
+        NULL
+    })
+    lapply(list(list(), S4Vectors::SimpleList(), list(partitionFixture()),
+        setNames(list(partitionFixture()), ""),
+        setNames(list(partitionFixture()), NA_character_),
+        list(native = partitionFixture(), native = partitionFixture()),
+        list(alias = partitionFixture()), list(native = 1L)), function(p) {
+        expect_error(setFixture(segmentations = p))
+        NULL
+    })
+    expect_error(setFixture(segmentations = partitionFixture()), "list")
+    expect_error(setFixture(segmentations = pairlist(native = partitionFixture())),
+                 "list")
+    lapply(c("coordinate_info", "metadata", "provenance"), function(field) {
         args <- setNames(list(list()), field)
-        expect_error(do.call(wp03_set, args), "SimpleList")
-    }
+        expect_error(do.call(setFixture, args), "SimpleList")
+        NULL
+    })
 })
 
 test_that("set rejects changed universe identity, feature map and assignment binding", {
-    m <- wp02_molecules()
-    for (changed in list(
+    m <- moleculeFixture()
+    lapply(list(
         S4Vectors::DataFrame(molecule_id = c("m1", "m2", "other"),
             feature_id = m$feature_id), m[3:1, ],
         S4Vectors::DataFrame(molecule_id = 1:3, feature_id = m$feature_id),
         S4Vectors::DataFrame(molecule_id = m$molecule_id,
-            feature_id = c("g2", "g1", "g2")), m[1:2, ])) {
-        expect_error(wp03_set(molecules = changed), "binding")
-    }
-    bad <- wp02_partition()
+            feature_id = c("g2", "g1", "g2")), m[1:2, ]), function(changed) {
+        expect_error(setFixture(molecules = changed), "binding")
+        NULL
+    })
+    bad <- partitionFixture()
     bad@cell_index[1L] <- 2L
     expect_true(methods::validObject(bad))
-    expect_error(wp03_set(segmentations = list(native = bad)),
+    expect_error(setFixture(segmentations = list(native = bad)),
                  "assignment fingerprint")
-    bad <- wp02_partition()
+    bad <- partitionFixture()
     bad@universe_fingerprint <- paste(rep("0", 64L), collapse = "")
-    expect_error(wp03_set(segmentations = list(native = bad)), "binding")
-    shuffled <- wp02_partition(molecule_id = c("m3", "m1", "m2"),
+    expect_error(setFixture(segmentations = list(native = bad)), "binding")
+    shuffled <- partitionFixture(molecule_id = c("m3", "m1", "m2"),
         status = c("ambiguous", "assigned", "unassigned"),
         cell_id = c(NA_character_, "c1", NA_character_))
-    x <- wp03_set(segmentations = list(native = shuffled))
+    x <- setFixture(segmentations = list(native = shuffled))
     expect_identical(x@segmentations$native@assignment_fingerprint,
-                     wp02_partition()@assignment_fingerprint)
+                     partitionFixture()@assignment_fingerprint)
     expect_silent(.checkSetIntegrity(x))
 })
 
 test_that("public set data, nested run metadata and structural methods are lossless", {
-    m <- wp02_molecules()
+    m <- moleculeFixture()
     m$coordinate <- c(0, 1, 2)
-    x <- wp03_set(molecules = m,
+    x <- setFixture(molecules = m,
         coordinate_info = S4Vectors::SimpleList(units = "micrometres"),
         provenance = S4Vectors::SimpleList(source = "fixture"),
         metadata = S4Vectors::SimpleList(note = "retained"))
@@ -89,10 +95,11 @@ test_that("public set data, nested run metadata and structural methods are lossl
     expect_identical(info$name, segmentationNames(x))
     expect_identical(info$n_cells, c(3L, 2L))
     expect_identical(info$n_molecules, c(3L, 3L))
-    for (i in seq_len(nrow(info))) {
+    lapply(seq_len(nrow(info)), function(i) {
         expect_identical(info$run_metadata[[i]],
                          runMetadata(x@segmentations[[i]]))
-    }
+        NULL
+    })
     expect_identical(provenance(x)$source, "fixture")
     expect_identical(provenance(x)$software_version, NA_character_)
     expect_identical(x@coordinate_info$units, "micrometres")
@@ -128,8 +135,8 @@ test_that("public set data, nested run metadata and structural methods are lossl
     expect_silent(.checkSetIntegrity(x))
 })
 
-test_that("cheap validity rejects malformed structure while integrity checks hashes", {
-    x <- wp03_set()
+test_that("S4 validity detects structural defects and integrity checks verify fingerprints", {
+    x <- setFixture()
     mutations <- list(
         function(z) { z@specimen_id <- character(); z },
         function(z) { z@segmentations <- S4Vectors::SimpleList(); z },
@@ -160,9 +167,10 @@ test_that("cheap validity rejects malformed structure while integrity checks has
                 paste(rep("0", 64L), collapse = "")
             z
         })
-    for (mutate in mutations) {
+    lapply(mutations, function(mutate) {
         expect_error(methods::validObject(mutate(x)))
-    }
+        NULL
+    })
     bad <- x
     bad@molecules$molecule_id[1L] <- "changed"
     expect_true(methods::validObject(bad))
@@ -173,7 +181,7 @@ test_that("cheap validity rejects malformed structure while integrity checks has
     expect_error(.checkSetIntegrity(bad), "assignment fingerprint")
 })
 
-test_that("historical empty populations remain valid in nonempty sets", {
+test_that("empty populations remain valid in sets that also hold non-empty ones", {
     m <- S4Vectors::DataFrame(molecule_id = integer(), feature_id = character())
     p <- SegmentationPartition(m, "empty",
         S4Vectors::DataFrame(cell_id = integer()), integer(), character())
@@ -193,11 +201,10 @@ test_that("historical empty populations remain valid in nonempty sets", {
 })
 
 test_that("set RDS preserves all supported identity families and metadata", {
-    for (kind in c("integer", "character", "LLint", "integer64")) {
-        if (kind == "integer64" && !requireNamespace("bit64", quietly = TRUE)) {
-            next
-        }
-        ids <- id_lab_fixture(kind)$x
+    kinds <- c("integer", "character", "LLint", "integer64")
+    if (!requireNamespace("bit64", quietly = TRUE)) kinds <- kinds[1:3]
+    lapply(kinds, function(kind) {
+        ids <- idLabFixture(kind)$x
         n <- length(ids)
         m <- S4Vectors::DataFrame(molecule_id = ids,
             feature_id = rep(c("h", "g"), length.out = n))
@@ -216,8 +223,8 @@ test_that("set RDS preserves all supported identity families and metadata", {
         restored <- readRDS(path)
         unlink(path)
         expect_true(methods::validObject(restored))
-        expect_id_lab_exact(moleculeData(restored)$molecule_id, ids)
-        expect_id_lab_exact(cellCensus(restored@segmentations$run1)$cell_id, ids)
+        expectIdLabExact(moleculeData(restored)$molecule_id, ids)
+        expectIdLabExact(cellCensus(restored@segmentations$run1)$cell_id, ids)
         expect_identical(moleculeData(restored)$feature_id, m$feature_id)
         expect_identical(featureData(restored), featureData(x))
         expect_identical(segmentationNames(restored), c("run2", "run1"))
@@ -227,13 +234,14 @@ test_that("set RDS preserves all supported identity families and metadata", {
         expect_identical(restored@provenance, x@provenance)
         expect_identical(restored@metadata, x@metadata)
         expect_silent(.checkSetIntegrity(restored))
-    }
+        NULL
+    })
 })
 
-test_that("construction fingerprints the shared universe once", {
-    m <- wp02_molecules()
-    p <- wp02_partition()
-    q <- wp02_partition(name = "other")
+test_that("building a set computes the shared universe fingerprint only once", {
+    m <- moleculeFixture()
+    p <- partitionFixture()
+    q <- partitionFixture(name = "other")
     counter <- new.env(parent = emptyenv())
     counter$n <- 0L
     ns <- asNamespace("SegStability")

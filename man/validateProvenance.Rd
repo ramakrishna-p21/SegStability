@@ -15,10 +15,10 @@ UNKNOWN and FAIL/warning findings do not themselves cause an error.}
 }
 \value{
 A DataFrame with character columns check, status, severity and
-  message.
-  Status is PASS, FAIL, UNKNOWN or NOT_APPLICABLE; severity is error, warning
-  or note. Missing required keys and malformed values are FAIL/error;
-  typed unknowns and appropriate empty structured values are UNKNOWN/note.
+message.
+Status is PASS, FAIL, UNKNOWN or NOT_APPLICABLE; severity is error, warning
+or note. Missing required keys and malformed values are FAIL/error;
+typed unknowns and appropriate empty structured values are UNKNOWN/note.
 }
 \description{
 Checks standardized fields without completing or changing supplied metadata.

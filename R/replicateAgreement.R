@@ -4,7 +4,7 @@
     # Even n*(n-1) fits signed LLint at that limit; the sum fits choose(N,2).
     if (!.exactCounts(n) || sum(n) > .Machine$integer.max) {
         stop("Replicate counts exceed the supported integer-index range",
-             call. = FALSE)
+            call. = FALSE)
     }
     values <- methods::as(as.integer(n), "LLint")
     sum((values * (values - 1L)) %/% 2L)
@@ -36,9 +36,9 @@
     .checkIndexSize(n)
     if (n < 2L) return(NA_real_)
     row <- .sumByIndex(S4Vectors::from(edges), weight,
-                       S4Vectors::nLnode(edges))
+        S4Vectors::nLnode(edges))
     column <- .sumByIndex(S4Vectors::to(edges), weight,
-                          S4Vectors::nRnode(edges))
+        S4Vectors::nRnode(edges))
     .replicateARIFromCounts(.replicateChoose2(weight), .replicateChoose2(row),
         .replicateChoose2(column), .replicateChoose2(n))
 }
@@ -69,41 +69,41 @@
 #' @md
 #' @param object A valid SegmentationSet owning one immutable molecule universe.
 #' @param segmentations A base character vector naming at least two distinct
-#'   existing segmentations. Names must be nonmissing and nonempty. Supplied
-#'   order determines pair order; there is no implicit selection or reference.
+#' existing segmentations. Names must be nonmissing and nonempty. Supplied
+#' order determines pair order; there is no implicit selection or reference.
 #' @details Every unordered selected-run pair is reported, with the earlier
-#'   supplied run first: (1,2), (1,3), ..., (2,3), .... Construction has aligned
-#'   assignments through lossless molecule identities. Analysis verifies the
-#'   universe digest once and selected assignment digests once each, then uses
-#'   those existing indices. Equal cell IDs in different runs have no matching
-#'   semantics. Cell labels and census permutations do not change agreement.
+#' supplied run first: (1,2), (1,3), ..., (2,3), .... Construction has aligned
+#' assignments through lossless molecule identities. Analysis verifies the
+#' universe digest once and selected assignment digests once each, then uses
+#' those existing indices. Equal cell IDs in different runs have no matching
+#' semantics. Cell labels and census permutations do not change agreement.
 #'
-#'   Assignment-status agreement counts identical assigned, unassigned or
-#'   ambiguous statuses over the complete universe. All nine status combinations
-#'   are retained, including zeros. Ambiguous and unassigned molecules are never
-#'   forced into cells or combined into a pseudo-cell. The jointly assigned
-#'   count includes only molecules uniquely assigned in both runs. Both reported
-#'   fractions use the full molecule universe, with NA for an empty universe.
+#' Assignment-status agreement counts identical assigned, unassigned or
+#' ambiguous statuses over the complete universe. All nine status combinations
+#' are retained, including zeros. Ambiguous and unassigned molecules are never
+#' forced into cells or combined into a pseudo-cell. The jointly assigned
+#' count includes only molecules uniquely assigned in both runs. Both reported
+#' fractions use the full molecule universe, with NA for an empty universe.
 #'
-#'   ARI compares the partition co-membership of jointly assigned molecules,
-#'   using a sparse shared-molecule contingency and its conditional margins.
-#'   These margins do not replace any primary graph denominators. If A is the
-#'   sum of choose(edge mass,2), R and C the corresponding row/column pair sums,
-#'   and T=choose(jointly assigned count,2), the usual ARI is
-#'   `(A-R*C/T)/((R+C)/2-R*C/T)`. Pair counts and degeneracy checks remain exact
-#'   through signed LLint arithmetic at the supported integer-index universe
-#'   limit. Zero denominator is detected through exact nonnegative factors,
-#'   before double conversion for the final numeric ratio. ARI is NA_real_ for
-#'   fewer than two jointly assigned molecules or an exactly zero adjusted
-#'   denominator, including all-singleton and one-cell equivalent partitions.
+#' ARI compares the partition co-membership of jointly assigned molecules,
+#' using a sparse shared-molecule contingency and its conditional margins.
+#' These margins do not replace any primary graph denominators. If A is the
+#' sum of choose(edge mass,2), R and C the corresponding row/column pair sums,
+#' and T=choose(jointly assigned count,2), the usual ARI is
+#' `(A-R*C/T)/((R+C)/2-R*C/T)`. Pair counts and degeneracy checks remain exact
+#' through signed LLint arithmetic at the supported integer-index universe
+#' limit. Zero denominator is detected through exact nonnegative factors,
+#' before double conversion for the final numeric ratio. ARI is NA_real_ for
+#' fewer than two jointly assigned molecules or an exactly zero adjusted
+#' denominator, including all-singleton and one-cell equivalent partitions.
 #'
-#'   All input censuses, assignment evidence, provenance and run metadata remain
-#'   unchanged. Complete selected run metadata, including unknown or missing
-#'   values, is retained without simplification. Integrity fingerprints do not
-#'   establish provenance or authenticity. There is no consensus, averaged
-#'   score, cell matching, geometry or biological-state integration. Graph,
-#'   state, support and topology variation should be analyzed separately for
-#'   each run.
+#' All input censuses, assignment evidence, provenance and run metadata remain
+#' unchanged. Complete selected run metadata, including unknown or missing
+#' values, is retained without simplification. Integrity fingerprints do not
+#' establish provenance or authenticity. There is no consensus, averaged
+#' score, cell matching, geometry or biological-state integration. Graph,
+#' state, support and topology variation should be analyzed separately for
+#' each run.
 #' @return A SimpleList containing exactly two DataFrames:
 #'   * `pairwise_summary`: segmentation_1, segmentation_2, n_molecules,
 #'     n_status_agree, n_status_disagree, status_agreement_fraction,
@@ -112,14 +112,17 @@
 #'     status_1, status_2 and n_molecules. Each pair has nine rows in
 #'     assigned, unassigned, ambiguous order, with side 1 varying slowest.
 #'
-#'   Names/statuses are character; molecule counts are exact whole-valued
-#'   numeric values; fractions and ARI are doubles. Result metadata contains
-#'   `segmentations` in supplied order and `run_metadata`, a named SimpleList
-#'   retaining each selected partition's complete run metadata.
-#' @seealso [SegmentationSet()], [compareSegmentations()], [assignmentSummary()]
+#' Names/statuses are character; molecule counts are exact whole-valued
+#' numeric values; fractions and ARI are doubles. Result metadata contains
+#' `segmentations` in supplied order and `run_metadata`, a named
+#' SimpleList retaining each selected partition's complete run metadata.
+#' @seealso
+#' [SegmentationSet()],
+#' [compareSegmentations()],
+#' [assignmentSummary()]
 #' @examples
-#' m <- S4Vectors::DataFrame(molecule_id = paste0("m", 1:4),
-#'                          feature_id = rep("g", 4))
+#' m <- S4Vectors::DataFrame(molecule_id = paste0("m", seq_len(4L)),
+#'     feature_id = rep("g", 4))
 #' a <- SegmentationPartition(m, "run1",
 #'     S4Vectors::DataFrame(cell_id = c("x", "y", "empty")),
 #'     m$molecule_id, rep("assigned", 4), c("x", "x", "y", "y"),
@@ -139,13 +142,12 @@ replicateAgreement <- function(object, segmentations) {
     if (!methods::is(object, "SegmentationSet")) {
         stop("object must be a SegmentationSet", call. = FALSE)
     }
-    if (!identical(class(segmentations), "character") ||
-        !is.null(dim(segmentations)) || length(segmentations) < 2L ||
+    if (!.plainCharacter(segmentations) || length(segmentations) < 2L ||
         anyNA(segmentations) || any(!nzchar(segmentations)) ||
         anyDuplicated(segmentations) ||
         !all(segmentations %in% names(object@segmentations))) {
         stop("segmentations must name at least two distinct existing runs",
-             call. = FALSE)
+            call. = FALSE)
     }
     methods::validObject(object)
     .validateUniverse(S4Vectors::SimpleList(molecules = object@molecules,
@@ -171,10 +173,10 @@ replicateAgreement <- function(object, segmentations) {
         pairwise_summary = do.call(rbind, lapply(pairs, `[[`, "summary")),
         assignment_status_contingency = do.call(rbind,
             lapply(pairs, `[[`, "contingency")))
-    source_runs <- S4Vectors::SimpleList(lapply(seq_along(runs),
+    sourceRuns <- S4Vectors::SimpleList(lapply(seq_along(runs),
         function(i) runs[[i]]@run_metadata))
-    names(source_runs) <- segmentations
+    names(sourceRuns) <- segmentations
     S4Vectors::metadata(result) <- list(segmentations = segmentations,
-                                      run_metadata = source_runs)
+        run_metadata = sourceRuns)
     result
 }

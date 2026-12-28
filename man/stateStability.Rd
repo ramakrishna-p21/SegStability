@@ -82,24 +82,23 @@ counts and the distinct-molecule union, counting both-ambiguous molecules
 once. Ambiguous assignments never acquire forced correspondence edges.
 }
 \examples{
-m <- S4Vectors::DataFrame(molecule_id = c("m1", "m2"),
-                         feature_id = c("g", "g"))
-p <- SegmentationPartition(m, "left",
-    S4Vectors::DataFrame(cell_id = "x"), m$molecule_id,
-    c("assigned", "assigned"), c("x", "x"))
-q <- SegmentationPartition(m, "right",
-    S4Vectors::DataFrame(cell_id = c("a", "b")), m$molecule_id,
-    c("assigned", "assigned"), c("a", "b"))
-cmp <- compareSegmentations(
-    SegmentationSet(m, list(left = p, right = q), "specimen"),
-    "left", "right")
-result <- stateStability(cmp,
-    list(left = c(x = "s"), right = c(a = "s", b = NA_character_)))
+data("segmentationExample", package = "SegStability")
+d <- segmentationExample
+a <- d$assignments
+first <- SegmentationPartition(d$molecules, "first", d$cells$first,
+    a$first$molecule_id, a$first$status, a$first$cell_id,
+    ambiguity = d$ambiguity$first)
+second <- SegmentationPartition(d$molecules, "second", d$cells$second,
+    a$second$molecule_id, a$second$status, a$second$cell_id)
+ss <- SegmentationSet(d$molecules, list(first = first, second = second),
+    specimen_id = "synthetic-example")
+cmp <- compareSegmentations(ss, "first", "second")
+result <- stateStability(cmp, d$states)
 result$global
-result$cells$left
+result$cells$first
 result$validation
 }
 \seealso{
 compareSegmentations(), cellSummary(), assignmentSummary(),
-  validateProvenance()
+validateProvenance(), [segStabilityGlossary]
 }

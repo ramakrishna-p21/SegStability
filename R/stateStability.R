@@ -4,24 +4,24 @@
     if (any(failed)) {
         stop("State-analysis prerequisite did not PASS: ",
             paste(paste0(report$check[failed], " [", report$status[failed],
-                         "]: ", report$message[failed]), collapse = "; "),
+                "]: ", report$message[failed]), collapse = "; "),
             call. = FALSE)
     }
     report
 }
 
 .stateComparisonChecks <- function(comparison, prefix = "state",
-                                   enforce = .stateRequire) {
+    enforce = .stateRequire) {
     input <- .validationCheck(paste0(prefix, ".comparison.input"),
         if (methods::is(comparison, "SegmentationComparison")) TRUE else
-            "Expected a SegmentationComparison")
+        "Expected a SegmentationComparison")
     enforce(input)
     columns <- .validationCheck(paste0(prefix, ".comparison.columns"), {
         tables <- list(comparison@cell_summary_1, comparison@cell_summary_2,
             comparison@components, comparison@assignment_summary,
             S4Vectors::mcols(comparison@edges))
         if (any(vapply(tables, function(x) anyDuplicated(colnames(x)) > 0L,
-                       logical(1)))) {
+            logical(1)))) {
             stop("Scientific comparison tables require unique column names")
         }
         TRUE
@@ -37,13 +37,13 @@
         e <- S4Vectors::mcols(h)
         c1 <- comparison@cell_summary_1
         c2 <- comparison@cell_summary_2
-        for (side in 1:2) {
+        for (side in seq_len(2L)) {
             idx <- if (side == 1L) q else s
             cells <- if (side == 1L) c1 else c2
             d <- .directionalDominance(idx, e$weight, nrow(cells))
             if (!identical(d$dominant, e[[paste0("dominant_", side)]]) ||
                 !identical(d$unique,
-                           e[[paste0("unique_dominant_", side)]]) ||
+                    e[[paste0("unique_dominant_", side)]]) ||
                 any(d$count != cells$dominance_count)) {
                 stop("Complete-graph dominance or exact ties are inconsistent")
             }
@@ -60,13 +60,12 @@
 }
 
 .stateValues <- function(x) {
-    if (!is.null(dim(x)) ||
-        !(identical(class(x), "character") ||
-          identical(class(x), "integer") ||
-          identical(class(x), "factor") ||
-          identical(class(x), c("ordered", "factor")))) {
+    if (.plainCharacter(x) || .plainInteger(x)) return(x)
+    if (!is.null(dim(x)) || typeof(x) != "integer" ||
+        !(identical(class(x), "factor") ||
+            identical(class(x), c("ordered", "factor")))) {
         stop("state must be a character, factor or integer categorical vector",
-             call. = FALSE)
+            call. = FALSE)
     }
     x
 }
@@ -111,7 +110,7 @@
     .stateRequire(shape)
     aligned <- vector("list", 2L)
     reports <- list(shape)
-    for (i in 1:2) {
+    for (i in seq_len(2L)) {
         cells <- if (i == 1L) comparison@cell_summary_1 else
             comparison@cell_summary_2
         reports[[i + 1L]] <- .validationCheck(
@@ -142,14 +141,14 @@
 .stateCells <- function(cells, state, index, weight, resolved, same) {
     cells$state <- state
     cells$resolved_mass <- .sumByIndex(index[resolved], weight[resolved],
-                                      nrow(cells))
+        nrow(cells))
     cells$same_state_mass <- .sumByIndex(index[same], weight[same], nrow(cells))
     cells$different_state_mass <- cells$resolved_mass - cells$same_state_mass
     cells$unresolved_label_mass <- cells$matched_mass - cells$resolved_mass
     cells$total_mass_stability <- .stateRatio(cells$same_state_mass,
-                                            cells$assigned_mass)
+        cells$assigned_mass)
     cells$conditional_stability <- .stateRatio(cells$same_state_mass,
-                                             cells$resolved_mass)
+        cells$resolved_mass)
     cells
 }
 
@@ -159,7 +158,7 @@
     out$assigned_mass <- .countTotal(cells$assigned_mass)
     out$unmatched_mass <- out$assigned_mass - out$matched_mass
     out$total_mass_stability <- .stateRatio(out$same_state_mass,
-                                          out$assigned_mass)
+        out$assigned_mass)
     total <- cells$assigned_mass > 0
     conditional <- cells$resolved_mass > 0
     out$n_cells <- nrow(cells)
@@ -180,41 +179,71 @@
     out
 }
 
-.stateComponents <- function(comparison, cells, edge_mass) {
+.stateComponents <- function(comparison, cells, edgeMass) {
     out <- comparison@components
     n <- nrow(out)
-    edge_component <- cells[[1L]]$component_id[
+    edgeComponent <- cells[[1L]]$component_id[
         S4Vectors::from(comparison@edges)]
-    mass <- lapply(edge_mass, function(x) .sumByIndex(edge_component, x, n))
+    mass <- lapply(edgeMass, function(x) .sumByIndex(edgeComponent, x, n))
     pooled <- .stateMassSummary(mass[[1L]], mass[[2L]], mass[[3L]])
-    for (field in colnames(pooled)) out[[field]] <- pooled[[field]]
-    for (side in 1:2) {
+    out[colnames(pooled)] <- pooled
+    directions <- lapply(seq_along(cells), function(side) {
         c <- cells[[side]]
-        # Group positions once: isolates and empty opposite sides stay explicit.
+        # Keep every component, including empty sides of isolates.
         groups <- split(seq_len(nrow(c)), factor(c$component_id,
-                                                levels = seq_len(n)))
-        rows <- lapply(groups, function(i) .stateCellSummary(c[i, ]))
-        summary <- if (length(rows)) do.call(rbind, rows) else
-            .stateCellSummary(c[integer(), ])[integer(), ]
-        fields <- setdiff(colnames(summary), colnames(pooled))
-        for (field in fields) {
-            out[[paste0(field, "_", side)]] <- summary[[field]]
+            levels = seq_len(n)))
+        mass <- function(values) {
+            unname(vapply(groups, function(i) .countTotal(values[i]),
+                numeric(1)))
         }
-    }
+        count <- function(values) {
+            unname(vapply(groups, function(i) sum(values[i]), integer(1)))
+        }
+        cellMean <- function(values, eligible) {
+            unname(vapply(groups, function(i) {
+                selected <- i[eligible[i]]
+                if (length(selected)) mean(values[selected]) else NA_real_
+            }, numeric(1)))
+        }
+        assigned <- mass(c$assigned_mass)
+        matched <- mass(c$matched_mass)
+        same <- mass(c$same_state_mass)
+        total <- c$assigned_mass > 0
+        conditional <- c$resolved_mass > 0
+        fields <- list(assigned_mass = assigned,
+            unmatched_mass = assigned - matched,
+            total_mass_stability = .stateRatio(same, assigned),
+            n_cells = unname(lengths(groups)),
+            zero_molecule_cells = count(!total),
+            zero_correspondence_cells = count(c$matched_mass == 0),
+            endpoint_unavailable_cells = count(is.na(as.character(c$state))),
+            total_estimable_cells = count(total),
+            total_nonestimable_cells = count(!total),
+            conditional_estimable_cells = count(conditional),
+            conditional_nonestimable_cells = count(!conditional),
+            mean_cell_total_mass_stability =
+            cellMean(c$total_mass_stability, total),
+            mean_cell_conditional_stability = cellMean(c$conditional_stability,
+                conditional))
+        names(fields) <- paste0(names(fields), "_", side)
+        fields
+    })
+    fields <- do.call(c, directions)
+    out[names(fields)] <- fields
     out
 }
 
 .stateGlobal <- function(comparison, directional) {
     d <- directional
     out <- .stateMassSummary(d$matched_mass[1L], d$resolved_mass[1L],
-                             d$same_state_mass[1L])
-    for (i in 1:2) {
-        out[[paste0("segmentation_", i)]] <- comparison@segmentation_names[i]
-        for (field in c("assigned_mass", "unmatched_mass",
-                        "total_mass_stability")) {
-            out[[paste0(field, "_", i)]] <- d[[field]][i]
-        }
-    }
+        d$same_state_mass[1L])
+    fields <- c("segmentation", "assigned_mass", "unmatched_mass",
+        "total_mass_stability")
+    # Select one row at a time in side-major order, keeping column types.
+    columns <- as.list(d[fields])
+    side <- rep(seq_len(2L), each = length(fields))
+    keys <- paste0(fields, "_", side)
+    out[keys] <- Map(function(values, i) values[i], rep(columns, 2L), side)
     a <- comparison@assignment_summary
     ambiguous1 <- a$status_1 == "ambiguous"
     ambiguous2 <- a$status_2 == "ambiguous"
@@ -241,11 +270,11 @@
 #' without ranking segmentation accuracy or claiming biological truth.
 #' @param comparison A SegmentationComparison from compareSegmentations().
 #' @param states A base named list keyed by exactly both compared segmentation
-#'   names. Each element is a named character, factor or integer categorical
-#'   vector, or an S4Vectors DataFrame with cell_id and state columns. Each
-#'   mapping must cover its full census exactly. Additional DataFrame columns
-#'   are not used. Named vectors require character census IDs; other ID
-#'   families require a DataFrame with the same lossless cell-ID family.
+#' names. Each element is a named character, factor or integer categorical
+#' vector, or an S4Vectors DataFrame with cell_id and state columns. Each
+#' mapping must cover its full census exactly. Additional DataFrame columns
+#' are not used. Named vectors require character census IDs; other ID
+#' families require a DataFrame with the same lossless cell-ID family.
 #' @details
 #' Missing mapping cells, unknown or duplicate IDs and unsupported state types
 #' are errors. A present cell with typed NA state or an NA factor label is
@@ -305,23 +334,12 @@
 #' have state. prefixes and PASS; unavailable evidence remains UNKNOWN.}
 #' }
 #' @seealso compareSegmentations(), cellSummary(), assignmentSummary(),
-#'   validateProvenance()
+#' validateProvenance(), [segStabilityGlossary]
+#' @example man-roxygen/exampleComparison.R
 #' @examples
-#' m <- S4Vectors::DataFrame(molecule_id = c("m1", "m2"),
-#'                          feature_id = c("g", "g"))
-#' p <- SegmentationPartition(m, "left",
-#'     S4Vectors::DataFrame(cell_id = "x"), m$molecule_id,
-#'     c("assigned", "assigned"), c("x", "x"))
-#' q <- SegmentationPartition(m, "right",
-#'     S4Vectors::DataFrame(cell_id = c("a", "b")), m$molecule_id,
-#'     c("assigned", "assigned"), c("a", "b"))
-#' cmp <- compareSegmentations(
-#'     SegmentationSet(m, list(left = p, right = q), "specimen"),
-#'     "left", "right")
-#' result <- stateStability(cmp,
-#'     list(left = c(x = "s"), right = c(a = "s", b = NA_character_)))
+#' result <- stateStability(cmp, d$states)
 #' result$global
-#' result$cells$left
+#' result$cells$first
 #' result$validation
 #' @export
 stateStability <- function(comparison, states) {
@@ -334,25 +352,25 @@ stateStability <- function(comparison, states) {
     values <- mapping$values
     labels <- lapply(values, as.character)
     resolved <- !is.na(labels[[1L]][q]) & !is.na(labels[[2L]][s])
-    same_state <- rep(NA, length(w))
-    same_state[resolved] <- labels[[1L]][q[resolved]] ==
+    sameState <- rep(NA, length(w))
+    sameState[resolved] <- labels[[1L]][q[resolved]] ==
         labels[[2L]][s[resolved]]
-    same <- resolved & !is.na(same_state) & same_state
+    same <- resolved & !is.na(sameState) & sameState
     cells <- S4Vectors::SimpleList(
         .stateCells(comparison@cell_summary_1, values[[1L]], q, w,
-                    resolved, same),
+            resolved, same),
         .stateCells(comparison@cell_summary_2, values[[2L]], s, w,
-                    resolved, same))
+            resolved, same))
     names(cells) <- comparison@segmentation_names
     directional <- rbind(.stateCellSummary(cells[[1L]]),
-                         .stateCellSummary(cells[[2L]]))
+        .stateCellSummary(cells[[2L]]))
     directional$segmentation <- comparison@segmentation_names
     e <- S4Vectors::mcols(h)
     e$state_1 <- values[[1L]][q]
     e$state_2 <- values[[2L]][s]
     e$component_id <- cells[[1L]]$component_id[q]
     e$resolved <- resolved
-    e$same_state <- same_state
+    e$same_state <- sameState
     e$resolved_mass <- w * resolved
     e$same_state_mass <- w * same
     e$different_state_mass <- e$resolved_mass - e$same_state_mass
@@ -363,5 +381,5 @@ stateStability <- function(comparison, states) {
         components = .stateComponents(comparison, cells,
             list(w, e$resolved_mass, e$same_state_mass)),
         validation = .validationBind(list(prerequisites, mapping$report,
-                                         .stateSourceEvidence(comparison))))
+            .stateSourceEvidence(comparison))))
 }

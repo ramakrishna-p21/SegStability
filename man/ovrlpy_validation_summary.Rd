@@ -5,7 +5,9 @@
 \title{Public summary of the qualified ovrlpy/Xenium application}
 \format{
 A CSV with one record per key and columns \code{key}, \code{value}, and
-\code{evidence}. Read values as text to preserve identifiers and hashes.
+\code{evidence}. Read values as literal text to preserve identifiers and
+hashes, then convert
+once to a \link[S4Vectors:DataFrame-class]{S4Vectors::DataFrame}.
 }
 \source{
 Tiesmeyer et al., \emph{Identifying 3D signal overlaps in spatial
@@ -22,8 +24,9 @@ with \code{system.file()} and \code{read.csv()}, as shown in the example.
 The small CSV at \code{inst/extdata/validation/ovrlpy_validation_summary.csv}
 records source identifiers, exact file hashes, the source-defined molecule
 universe and ROI, and checked vendor/Baysor correspondence and directional
-support counts. Its \code{key}, \code{value}, and \code{evidence} columns distinguish facts
-checked in the public-source replay from retained qualification evidence.
+support counts. Its \code{key}, \code{value}, and \code{evidence} columns
+distinguish facts checked in the public-source replay from retained
+qualification evidence.
 }
 \details{
 The evaluated region is tile (9,9) of replicate 1 of
@@ -46,6 +49,8 @@ their respective creators under their declared CC BY 4.0 terms.
 \examples{
 path <- system.file("extdata", "validation",
     "ovrlpy_validation_summary.csv", package = "SegStability")
-record <- read.csv(path, colClasses = "character")
+## Keep every value as literal text; no token is converted to NA.
+record <- S4Vectors::DataFrame(read.csv(path, colClasses = "character",
+    na.strings = character(0), check.names = FALSE))
 record[record$key \%in\% c("roi_universe_size", "shared_mass"), ]
 }

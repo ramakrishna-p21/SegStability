@@ -7,25 +7,40 @@
 \title{Descriptive segmentation sensitivity in spatial transcriptomics}
 \description{
 SegStability compares alternative cell segmentations of one immutable
-molecule universe. \code{\link[=SegmentationPartition]{SegmentationPartition()}} records each full cell census
-and the assigned, unassigned or ambiguous status of every molecule.
-\code{\link[=SegmentationSet]{SegmentationSet()}} binds named partitions to the shared universe; retrieve
-one with \code{ss[["name"]]} and read keyed assignments with \code{\link[=assignmentData]{assignmentData()}}.
+molecule universe.
+\code{\link[=SegmentationPartition]{SegmentationPartition()}}
+records each full cell census and the assigned, unassigned or ambiguous
+status of every molecule.
+\code{\link[=SegmentationSet]{SegmentationSet()}}
+binds named partitions to the shared universe; retrieve one with
+\code{ss[["name"]]} and read keyed assignments with
+\code{\link[=assignmentData]{assignmentData()}}.
 }
 \details{
-\code{\link[=compareSegmentations]{compareSegmentations()}} builds the complete shared-molecule graph with
-independent assigned denominators. Its edge, cell, component and status
-summaries retain empty cells and exact dominance ties. \code{\link[=stateStability]{stateStability()}}
-uses separately supplied categorical labels. \code{\link[=supportSensitivity]{supportSensitivity()}}
+\code{\link[=compareSegmentations]{compareSegmentations()}}
+builds the complete shared-molecule graph with independent assigned
+denominators. Its edge, cell, component and status summaries retain empty
+cells and exact dominance ties.
+\code{\link[=stateStability]{stateStability()}}
+uses separately supplied categorical labels.
+\code{\link[=supportSensitivity]{supportSensitivity()}}
 describes directional edge retention without changing the primary graph.
-Optional \code{\link[=anchorTopology]{anchorTopology()}} and \code{\link[=compareGeometry]{compareGeometry()}} use qualified spatial
-evidence; \code{\link[=replicateAgreement]{replicateAgreement()}} compares runs through molecule identity.
+Optional
+\code{\link[=anchorTopology]{anchorTopology()}}
+and
+\code{\link[=compareGeometry]{compareGeometry()}}
+use qualified spatial evidence;
+\code{\link[=replicateAgreement]{replicateAgreement()}}
+compares runs through molecule identity.
 
-\code{\link[=fromMoleculeExperiment]{fromMoleculeExperiment()}} and
-\code{\link[=geometryFromSpatialFeatureExperiment]{geometryFromSpatialFeatureExperiment()}} accept explicit IDs and mappings
-from optional Bioconductor containers. Validation functions report missing
-evidence without inferring provenance or repairing inputs. Results are
-descriptive and do not rank segmentation accuracy or biological truth.
+\code{\link[=fromMoleculeExperiment]{fromMoleculeExperiment()}}
+and
+\code{\link[=geometryFromSpatialFeatureExperiment]{geometryFromSpatialFeatureExperiment()}}
+accept explicit IDs and mappings from optional Bioconductor containers.
+Validation functions report missing evidence without inferring provenance
+or repairing inputs. Results are descriptive and do not rank segmentation
+accuracy or biological truth. See \link{segStabilityGlossary} for plain-language
+definitions of the terms.
 }
 \examples{
 data("segmentationExample", package = "SegStability")
@@ -33,7 +48,7 @@ names(segmentationExample)
 head(segmentationExample$assignments$first, 3)
 }
 \seealso{
-\link{segmentationExample}
+\link{segmentationExample}, \link{segStabilityGlossary}
 }
 \author{
 \strong{Maintainer}: Rama Krishna Pudota \email{ramakrishnapudota36@gmail.com} (\href{https://orcid.org/0009-0009-2804-8915}{ORCID})

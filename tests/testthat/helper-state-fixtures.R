@@ -1,21 +1,17 @@
 # Assisted-by: OpenAI Codex
-wp06_states <- function(cmp, left, right) {
-    maps <- list(left, right)
-    for (i in seq_along(maps)) {
-        maps[[i]] <- S4Vectors::DataFrame(
-            cell_id = cellSummary(cmp, segmentationNames(cmp)[i])$cell_id,
-            state = maps[[i]])
-    }
-    names(maps) <- segmentationNames(cmp)
-    maps
+stateMappings <- function(cmp, left, right) {
+    Map(function(side, labels) {
+        S4Vectors::DataFrame(cell_id = cellSummary(cmp, side)$cell_id,
+                             state = labels)
+    }, segmentationNames(cmp), list(left, right))
 }
 
-wp06_result <- function(matrix, left, right, ...) {
-    cmp <- wp04_compare(matrix, ...)
-    stateStability(cmp, wp06_states(cmp, left, right))
+stateResult <- function(matrix, left, right, ...) {
+    cmp <- comparisonFixture(matrix, ...)
+    stateStability(cmp, stateMappings(cmp, left, right))
 }
 
-wp06_conservation <- function(result) {
+expectStateConservation <- function(result) {
     g <- result$global
     expect_identical(g$same_state_mass + g$different_state_mass +
                          g$unresolved_label_mass, g$matched_mass)

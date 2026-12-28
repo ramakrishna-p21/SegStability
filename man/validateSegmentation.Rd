@@ -19,10 +19,10 @@ checks.}
 }
 \value{
 A DataFrame with character check, status, severity and message
-  columns.
-  Statuses are PASS, FAIL, UNKNOWN and NOT_APPLICABLE; severities are error,
-  warning and note. Unknown candidate evidence is reported without
-  fabrication.
+columns.
+Statuses are PASS, FAIL, UNKNOWN and NOT_APPLICABLE; severities are error,
+warning and note. Unknown candidate evidence is reported without
+fabrication.
 }
 \description{
 Checks census identity, assignment conservation, ambiguity evidence and

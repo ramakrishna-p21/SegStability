@@ -120,11 +120,13 @@ not a segmentation quality score or ranking.
 }
 \details{
 Construction preserves molecule order and lossless identity using
-the certified ID paths documented in \code{\link[=SegmentationPartition]{SegmentationPartition()}}. Feature
-IDs are base character; the dictionary follows first occurrence. Partitions
-contain aligned assignment indices and binding fingerprints, without copies
-of molecule IDs or the feature dictionary. Full independent cell censuses,
-including zero-molecule cells, remain unchanged.
+the certified ID paths documented in
+\code{\link[=SegmentationPartition]{SegmentationPartition()}}.
+Feature IDs are base character; the dictionary follows first
+occurrence. Partitions contain aligned assignment indices and binding
+fingerprints, without copies of molecule IDs or the feature dictionary.
+Full independent cell censuses, including zero-molecule cells, remain
+unchanged.
 
 At least one partition is required. Collection names must be unique,
 nonmissing, nonempty and identical to partition names. Input order is

@@ -26,8 +26,8 @@ assigned, unassigned, ambiguous order, with side 1 varying slowest.
 
 Names/statuses are character; molecule counts are exact whole-valued
 numeric values; fractions and ARI are doubles. Result metadata contains
-\code{segmentations} in supplied order and \code{run_metadata}, a named SimpleList
-retaining each selected partition's complete run metadata.
+\code{segmentations} in supplied order and \code{run_metadata}, a named
+SimpleList retaining each selected partition's complete run metadata.
 }
 \description{
 Describe computational repeatability through full-universe assignment-status
@@ -70,8 +70,8 @@ state, support and topology variation should be analyzed separately for
 each run.
 }
 \examples{
-m <- S4Vectors::DataFrame(molecule_id = paste0("m", 1:4),
-                         feature_id = rep("g", 4))
+m <- S4Vectors::DataFrame(molecule_id = paste0("m", seq_len(4L)),
+    feature_id = rep("g", 4))
 a <- SegmentationPartition(m, "run1",
     S4Vectors::DataFrame(cell_id = c("x", "y", "empty")),
     m$molecule_id, rep("assigned", 4), c("x", "x", "y", "y"),
@@ -88,5 +88,7 @@ result$assignment_status_contingency
 S4Vectors::metadata(result)$run_metadata
 }
 \seealso{
-\code{\link[=SegmentationSet]{SegmentationSet()}}, \code{\link[=compareSegmentations]{compareSegmentations()}}, \code{\link[=assignmentSummary]{assignmentSummary()}}
+\code{\link[=SegmentationSet]{SegmentationSet()}},
+\code{\link[=compareSegmentations]{compareSegmentations()}},
+\code{\link[=assignmentSummary]{assignmentSummary()}}
 }

@@ -5,11 +5,11 @@
         !all(c("molecule_id", "feature_id") %in% colnames(molecules)) ||
         anyDuplicated(colnames(molecules))) {
         stop("molecules must be a DataFrame with molecule_id and feature_id",
-             call. = FALSE)
+            call. = FALSE)
     }
     if (any(c("molecule_index", "feature_index") %in% colnames(molecules))) {
         stop("Supply feature_id; internal index columns are reserved",
-             call. = FALSE)
+            call. = FALSE)
     }
     .checkIndexSize(nrow(molecules))
     .validateIds(molecules$molecule_id, "molecule_id")
@@ -28,7 +28,7 @@
 .checkUniverseStructure <- function(m, f) {
     if (!methods::is(m, "DataFrame") || !methods::is(f, "DataFrame") ||
         !all(c("molecule_id", "molecule_index", "feature_index") %in%
-             colnames(m)) || !"feature_id" %in% colnames(f) ||
+            colnames(m)) || !"feature_id" %in% colnames(f) ||
         anyDuplicated(colnames(m)) || anyDuplicated(colnames(f))) {
         stop("Invalid internal universe structure", call. = FALSE)
     }
@@ -43,7 +43,7 @@
     }
     if (!identical(unique(m$feature_index), seq_len(nrow(f)))) {
         stop("Feature dictionary must follow first-occurrence mapping",
-             call. = FALSE)
+            call. = FALSE)
     }
     invisible(NULL)
 }
@@ -58,10 +58,10 @@
     if (!identical(universe$fingerprint_version, "1") ||
         !identical(universe$fingerprint_algorithm, "sha256")) {
         stop("Unsupported universe fingerprint version/algorithm",
-             call. = FALSE)
+            call. = FALSE)
     }
     if (!identical(universe$fingerprint_value,
-                   .universeFingerprint(m, f)$fingerprint_value)) {
+        .universeFingerprint(m, f)$fingerprint_value)) {
         stop("Universe fingerprint mismatch", call. = FALSE)
     }
     invisible(NULL)

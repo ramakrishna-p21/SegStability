@@ -1,29 +1,29 @@
 # Assisted-by: OpenAI Codex
-wp11_ids <- function(kind = "character") {
+adapterIds <- function(kind = "character") {
     text <- c("9007199254740992", "9007199254740993", "9223372036854775807")
     switch(kind, character = c("001", " 1 ", "e\u0301"), integer = 1:3,
         LLint = S4Vectors::as.LLint(text), integer64 = bit64::as.integer64(text))
 }
 
-wp11_subset <- function(ids, index) {
+subsetAdapterIds <- function(ids, index) {
     if (methods::is(ids, "LLint")) {
         return(S4Vectors::as.LLint(as.character(ids)[index]))
     }
     ids[index]
 }
 
-wp11_tables <- function(kind = "character") {
-    ids <- wp11_ids(kind)
+adapterTables <- function(kind = "character") {
+    ids <- adapterIds(kind)
     list(molecules = S4Vectors::DataFrame(molecule_id = ids,
             feature_id = c(" G ", " G ", "g"),
             x = c(1, 2, 3), y = c(4, 5, 6)),
         cells = S4Vectors::DataFrame(cell_id = ids, note = c("a", "zero", "zero")),
         assignments = S4Vectors::DataFrame(molecule_id = ids[c(3L, 1L, 2L)],
             status = c("ambiguous", "assigned", "unassigned"),
-            cell_id = wp11_subset(ids, c(NA_integer_, 1L, NA_integer_))))
+            cell_id = subsetAdapterIds(ids, c(NA_integer_, 1L, NA_integer_))))
 }
 
-wp11_me <- function(tables = wp11_tables()) {
+moleculeExperimentFixture <- function(tables = adapterTables()) {
     skip_if_not_installed("MoleculeExperiment")
     m <- tables$molecules
     leaves <- lapply(unique(m$feature_id), function(feature) {
@@ -38,7 +38,7 @@ wp11_me <- function(tables = wp11_tables()) {
         molecules = list(detected = list(roi = leaves)))
 }
 
-wp11_import <- function(object = wp11_me(), tables = wp11_tables(), ...) {
+importMoleculeFixture <- function(object = moleculeExperimentFixture(), tables = adapterTables(), ...) {
     args <- list(object = object, assay = "detected", sample_id = "roi",
         name = "native", specimen_id = "specimen", cells = tables$cells,
         assignments = tables$assignments)
@@ -47,7 +47,7 @@ wp11_import <- function(object = wp11_me(), tables = wp11_tables(), ...) {
     do.call(fromMoleculeExperiment, args)
 }
 
-wp11_manual <- function(tables, ambiguity = NULL,
+manualAdapterSet <- function(tables, ambiguity = NULL,
                         run_metadata = S4Vectors::SimpleList(),
                         provenance = S4Vectors::SimpleList(),
                         metadata = S4Vectors::SimpleList(),
@@ -60,7 +60,7 @@ wp11_manual <- function(tables, ambiguity = NULL,
         coordinate_info, provenance, metadata)
 }
 
-wp11_sfe <- function(kind = "character", invalid = FALSE) {
+spatialFeatureExperimentFixture <- function(kind = "character", invalid = FALSE) {
     skip_if_not_installed("SpatialFeatureExperiment")
     skip_if_not_installed("sf")
     ring <- rbind(c(0, 0), c(1, 0), c(1, 1), c(0, 1), c(0, 0))
@@ -80,8 +80,8 @@ wp11_sfe <- function(kind = "character", invalid = FALSE) {
     sfe
 }
 
-wp11_geometry <- function(object = wp11_sfe(), kind = "character", ...) {
-    ids <- wp11_ids(kind)
+importGeometryFixture <- function(object = spatialFeatureExperimentFixture(), kind = "character", ...) {
+    ids <- adapterIds(kind)
     args <- list(object = object, type = "cellSeg", sample_id = "roi",
         geometry_kind = "col", cell_map = S4Vectors::DataFrame(
             geometry_id = c("source-B", "source-A"), cell_id = ids[c(2L, 1L)]),

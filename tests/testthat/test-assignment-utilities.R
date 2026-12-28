@@ -1,5 +1,5 @@
 # Assisted-by: OpenAI Codex
-test_that("assignment utilities retain exact status and cell semantics", {
+test_that("assignment helpers keep status and cell meaning exact", {
     s <- .canonicalStatus(c("assigned", "unassigned", "ambiguous"))
     expect_identical(s, 1:3)
     expect_error(.canonicalStatus(c("assigned", NA_character_)), "status")
@@ -29,15 +29,16 @@ test_that("ambiguity rejects malformed evidence without repairs", {
     a <- make()
     a$evidence$molecule_id <- "other"
     expect_error(check(a), "ambiguous")
-    for (count in list(-1L, 1.5, Inf, NaN, "2", factor("2"), TRUE)) {
+    lapply(list(-1L, 1.5, Inf, NaN, "2", factor("2"), TRUE), function(count) {
         expect_error(.candidateCounts(count), "candidate_count")
         a <- make()
         a$evidence$candidate_count <- count
         expect_error(check(a), "candidate_count")
-    }
+        NULL
+    })
 })
 
-test_that("ambiguity maps external IDs into full universe and census dimensions", {
+test_that("ambiguity evidence maps external IDs onto the full universe and cell census", {
     a <- S4Vectors::SimpleList(
         evidence = S4Vectors::DataFrame(molecule_id = c("m3", "m2"),
             candidate_count = c(3L, 2L), candidate_ids_known = c(FALSE, TRUE)),

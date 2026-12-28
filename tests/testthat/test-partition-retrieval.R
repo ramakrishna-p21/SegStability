@@ -1,6 +1,6 @@
 # Assisted-by: OpenAI Codex
-test_that("saved sets expose exact named bound partitions", {
-    x <- wp03_set()
+test_that("a saved set returns its partitions by exact name", {
+    x <- setFixture()
     before <- serialize(x, NULL)
     p <- x[["native"]]
     expect_identical(p, x@segmentations$native)
@@ -23,12 +23,13 @@ test_that("saved sets expose exact named bound partitions", {
 })
 
 test_that("partition retrieval rejects selectors outside exact names", {
-    x <- wp03_set()
-    for (selector in list("nat", "missing", "", character(), NA_character_,
+    x <- setFixture()
+    lapply(list("nat", "missing", "", character(), NA_character_,
                          c("native", "other"), 1L, 1, NULL, TRUE,
-                         matrix("native"))) {
+                         matrix("native")), function(selector) {
         expect_error(x[[selector]], "segmentation")
-    }
+        NULL
+    })
     expect_error(x[[]], "segmentation")
     expect_error(x[["native", 1L]], "argument")
     expect_error(x[["native", exact = FALSE]], "exact")
@@ -37,20 +38,22 @@ test_that("partition retrieval rejects selectors outside exact names", {
     expect_identical(x[["native", exact = TRUE]], x[["native"]])
 })
 
-test_that("retrieval preserves all native census ID families and integrity", {
-    for (kind in c("integer", "character", "LLint", "integer64")) {
-        if (kind == "integer64" && !requireNamespace("bit64", quietly = TRUE)) next
-        ids <- id_lab_fixture(kind)$x
-        p <- wp02_partition(cells = S4Vectors::DataFrame(cell_id = ids),
+test_that("retrieved partitions keep their original cell ID types and pass integrity checks", {
+    kinds <- c("integer", "character", "LLint", "integer64")
+    if (!requireNamespace("bit64", quietly = TRUE)) kinds <- kinds[1:3]
+    lapply(kinds, function(kind) {
+        ids <- idLabFixture(kind)$x
+        p <- partitionFixture(cells = S4Vectors::DataFrame(cell_id = ids),
             cell_id = ids[c(1L, 1L, 1L)], status = rep("assigned", 3L))
-        x <- SegmentationSet(wp02_molecules(), list(native = p), "specimen")
-        expect_id_lab_exact(cellCensus(x[["native"]])$cell_id, ids)
+        x <- SegmentationSet(moleculeFixture(), list(native = p), "specimen")
+        expectIdLabExact(cellCensus(x[["native"]])$cell_id, ids)
         expect_identical(x[["native"]], p)
-    }
-    x <- wp03_set()
+        NULL
+    })
+    x <- setFixture()
     x@segmentations$native@universe_fingerprint <- paste(rep("0", 64L), collapse = "")
     expect_error(x[["native"]], "binding")
-    x <- wp03_set()
+    x <- setFixture()
     x@segmentations$native@cell_index[1L] <- 2L
     expect_error(x[["native"]], "fingerprint")
 })

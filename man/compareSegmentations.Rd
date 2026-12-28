@@ -38,17 +38,26 @@ Combined census sizes beyond the integer positional-index range fail.
 No support, state, geometry or anchor selection is performed.
 }
 \examples{
-m <- S4Vectors::DataFrame(molecule_id = "m", feature_id = "g")
-p <- SegmentationPartition(m, "first",
-    S4Vectors::DataFrame(cell_id = "x"), "m", "assigned", "x")
-q <- SegmentationPartition(m, "second",
-    S4Vectors::DataFrame(cell_id = "a"), "m", "unassigned", NA_character_)
-ss <- SegmentationSet(m, list(first = p, second = q), "specimen")
+data("segmentationExample", package = "SegStability")
+d <- segmentationExample
+a <- d$assignments
+first <- SegmentationPartition(d$molecules, "first", d$cells$first,
+    a$first$molecule_id, a$first$status, a$first$cell_id,
+    ambiguity = d$ambiguity$first)
+second <- SegmentationPartition(d$molecules, "second", d$cells$second,
+    a$second$molecule_id, a$second$status, a$second$cell_id)
+ss <- SegmentationSet(d$molecules, list(first = first, second = second),
+    specimen_id = "synthetic-example")
 cmp <- compareSegmentations(ss, "first", "second")
+correspondenceEdges(cmp)
 cellSummary(cmp, "first")
+componentSummary(cmp)
 assignmentSummary(cmp)
 }
 \seealso{
-\code{\link[=correspondenceEdges]{correspondenceEdges()}}, \code{\link[=cellSummary]{cellSummary()}}, \code{\link[=componentSummary]{componentSummary()}},
-\code{\link[=assignmentSummary]{assignmentSummary()}}
+\code{\link[=correspondenceEdges]{correspondenceEdges()}},
+\code{\link[=cellSummary]{cellSummary()}},
+\code{\link[=componentSummary]{componentSummary()}},
+\code{\link[=assignmentSummary]{assignmentSummary()}},
+\link{segStabilityGlossary}
 }

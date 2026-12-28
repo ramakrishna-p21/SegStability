@@ -1,7 +1,7 @@
 # Assisted-by: OpenAI Codex
 .validationReport <- function(check, status, severity = "note", message) {
     S4Vectors::DataFrame(check = check, status = status, severity = severity,
-                        message = message)
+        message = message)
 }
 
 .validationCheck <- function(check, expr, severity = "error") {
@@ -41,7 +41,7 @@
     failed <- report$status == "FAIL" & report$severity == "error"
     if (strict && any(failed)) {
         stop("Validation failed: ", paste(report$check[failed],
-                                         collapse = ", "), call. = FALSE)
+            collapse = ", "), call. = FALSE)
     }
     report
 }
@@ -55,7 +55,7 @@
 .namedValidationList <- function(x) {
     methods::is(x, "SimpleList") && (!length(x) ||
         (!is.null(names(x)) && !anyNA(names(x)) &&
-         all(nzchar(names(x))) && !anyDuplicated(names(x))))
+            all(nzchar(names(x))) && !anyDuplicated(names(x))))
 }
 
 .validationUnknown <- function(check, message) {
@@ -68,6 +68,5 @@
 }
 
 .baseMeasurement <- function(x) {
-    (identical(class(x), "numeric") && typeof(x) == "double") ||
-        (identical(class(x), "integer") && typeof(x) == "integer")
+    !is.object(x) && is.null(dim(x)) && (is.integer(x) || is.double(x))
 }

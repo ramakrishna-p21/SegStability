@@ -36,7 +36,7 @@ fields remain unknown. No metadata or registration is inferred.}
 }
 \value{
 SimpleList(geometry, coordinate_info, validation). Geometry is sf
-  with exact cell_id; validation is the existing [validateGeometry()] report.
+with exact cell_id; validation is the existing [validateGeometry()] report.
 }
 \description{
 Preserve existing polygons and CRS for optional spatial analysis. Geometry
@@ -44,12 +44,12 @@ supplies no evidence of molecule assignment identity or registration.
 }
 \details{
 Source keys must be explicitly retained names, not automatic row
-  numbers. No coordinate repair, CRS stripping, transformation, union,
-  clipping or geometry dropping occurs. Census cells lacking geometry remain
-  unresolved. Structural, identity and declaration errors stop extraction;
-  per-cell eligibility failures are retained in the validation report.
-  Only geometry interoperability is supported; this helper constructs no
-  molecule universe. Both SpatialFeatureExperiment and sf are optional.
+numbers. No coordinate repair, CRS stripping, transformation, union,
+clipping or geometry dropping occurs. Census cells lacking geometry remain
+unresolved. Structural, identity and declaration errors stop extraction;
+per-cell eligibility failures are retained in the validation report.
+Only geometry interoperability is supported; this helper constructs no
+molecule universe. Both SpatialFeatureExperiment and sf are optional.
 }
 \examples{
 if (requireNamespace("SpatialFeatureExperiment", quietly = TRUE) &&
@@ -67,8 +67,9 @@ if (requireNamespace("SpatialFeatureExperiment", quietly = TRUE) &&
     SpatialFeatureExperiment::colGeometry(sfe, "cellSeg", sample_id = "roi",
         translate = FALSE) <- g
     sidecar <- geometryFromSpatialFeatureExperiment(sfe, "cellSeg", "roi",
-        "col", data.frame(geometry_id = "source-cell", cell_id = "cell1"),
-        data.frame(cell_id = c("cell1", "empty")),
+        "col",
+        S4Vectors::DataFrame(geometry_id = "source-cell", cell_id = "cell1"),
+        S4Vectors::DataFrame(cell_id = c("cell1", "empty")),
         S4Vectors::SimpleList(units = "micron", specimen_id = "roi1"))
     sidecar$validation
 }

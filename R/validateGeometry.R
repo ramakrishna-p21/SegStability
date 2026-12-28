@@ -1,6 +1,14 @@
 # Assisted-by: OpenAI Codex
 .geometryAvailable <- function() requireNamespace("sf", quietly = TRUE)
 
+.geometryReportRows <- function(report, n) {
+    # Match the complete census index, including the closing bracket.
+    rows <- which(startsWith(report$check, "geometry.cell["))
+    ids <- sub("^geometry\\.cell\\[([0-9]+)\\]\\..*$", "\\1",
+        report$check[rows])
+    split(rows, factor(ids, levels = seq_len(n)))
+}
+
 .geometryCellChecks <- function(geometry, idx, check) {
     sfc <- sf::st_geometry(geometry)[idx]
     finite <- .validationCheck(paste0(check, ".finite"), {
@@ -88,76 +96,20 @@
     .validationBind(out)
 }
 
-#' Validate optional cell geometry without repair
-#'
-#' Geometry is external to core objects. Polygons, multipolygons and holes are
-#' supported; overlaps are allowed. Cell IDs are matched exactly to the complete
-#' census. No geometry is repaired, buffered, clipped, simplified or
-#'   transformed.
-#' @param geometry An sf object with explicit cell_id, or NULL when absent.
-#' @param cells A DataFrame containing cell_id or a SegmentationPartition
-#'   census.
-#' @param coordinate_info Optional uniquely named coordinate declaration
-#'   SimpleList
-#'   with the fields described in validateCoordinates().
-#' @param reference Optional SegmentationSet for specimen/declaration
-#'   consistency.
-#' @param strict Logical scalar. Stop ONLY for FAIL/error findings. Invalid,
-#'   empty, nonpositive-area and nonfinite supplied geometry is FAIL/warning
-#'   and ineligible; these findings alone never cause strict mode to throw.
-#' @return A DataFrame with character check, status, severity and message
-#'   columns.
-#'   Missing census geometry is UNKNOWN/note; absent geometry
-#'   NOT_APPLICABLE/note.
-#'   Supplied geometry without optional sf is unchecked UNKNOWN/warning.
-#'   Unknown/duplicate IDs, unsupported types and known conflicts are
-#'   FAIL/error.
-#'   Geographic planar area is unchecked. Declaration consistency alone cannot
-#'   attest source linkage or registration.
-#' @details
-#' Per-cell check labels geometry.cell[i] refer to original census row i.
-#' Geometry rows are aligned by exact IDs, including cells without geometry.
-#' These diagnostics do not return altered geometry or certify spatial sources.
-#' @examples
-#' validateGeometry(NULL, S4Vectors::DataFrame(cell_id = "c1"), strict = TRUE)
-#' if (requireNamespace("sf", quietly = TRUE)) {
-#'     ring <- rbind(c(0, 0), c(1, 0), c(1, 1), c(0, 1), c(0, 0))
-#'     g <- sf::st_sf(cell_id = "c1",
-#'         geometry = sf::st_sfc(sf::st_polygon(list(ring))))
-#'     validateGeometry(g, S4Vectors::DataFrame(cell_id = "c1"), strict = TRUE)
-#' }
-#' @export
-validateGeometry <- function(geometry, cells, coordinate_info = NULL,
-                             reference = NULL, strict = FALSE) {
-    if (is.null(geometry)) {
-        return(.validationFinish(.validationReport("geometry.presence",
-            "NOT_APPLICABLE", message = "Optional geometry not supplied"),
-            strict))
-    }
-    input <- .validationCheck("geometry.input",
-        if (inherits(geometry, "sf")) TRUE else "Expected sf with cell_id")
-    if (!.validationOK(input)) {
-        return(.validationFinish(input, strict))
-    }
-    if (!.geometryAvailable()) {
-        dependency <- .validationReport("geometry.dependency", "UNKNOWN",
-            "warning", "Optional sf unavailable; geometry was not checked")
-        return(.validationFinish(.validationBind(list(input, dependency)),
-                                  strict))
-    }
-    structure <- .validationCheck("geometry.structure", {
-        sfc <- sf::st_geometry(geometry)
-        if (!inherits(sfc, "sfc") || length(sfc) != nrow(geometry)) {
-            stop("Malformed sf geometry column or row count")
+.geometryCensusCells <- function(geometry, nCells, membershipIndex) {
+    idx <- match(seq_len(nCells), membershipIndex)
+    lapply(seq_along(idx), function(i) {
+        check <- paste0("geometry.cell[", i, "]")
+        if (is.na(idx[i])) {
+            .validationUnknown(paste0(check, ".presence"),
+                "Census cell geometry unavailable")
+        } else {
+            .geometryCellChecks(geometry, idx[i], check)
         }
-        TRUE
     })
-    if (!.validationOK(structure)) {
-        return(.validationFinish(.validationBind(list(input, structure,
-            .validationUnknown("geometry.scientific",
-                "Geometry checks unavailable after structural failure"))),
-            strict))
-    }
+}
+
+.geometryCensusChecks <- function(geometry, cells, input, structure) {
     if (methods::is(cells, "SegmentationPartition")) {
         cells <- cells@cells
     }
@@ -179,52 +131,125 @@ validateGeometry <- function(geometry, cells, coordinate_info = NULL,
     })
     types <- .validationCheck("geometry.types", {
         if (any(!as.character(sf::st_geometry_type(geometry)) %in%
-                c("POLYGON", "MULTIPOLYGON"))) {
+            c("POLYGON", "MULTIPOLYGON"))) {
             stop("Only polygons and multipolygons are supported")
         }
         TRUE
     })
     out <- list(input, structure, census, identity, types)
-    eligible_checks <- FALSE
+    eligibleChecks <- FALSE
     if (.validationOK(census) && .validationOK(identity)) {
         membership <- .validationCheck("geometry.membership", {
-            idx <- .matchIds(geometry$cell_id, cells$cell_id)
-            if (anyNA(idx)) {
+            membershipIndex <- .matchIds(geometry$cell_id, cells$cell_id)
+            if (anyNA(membershipIndex)) {
                 stop("Unknown geometry cell IDs outside the census")
             }
             TRUE
         })
         out[[length(out) + 1L]] <- membership
         if (.validationOK(membership) && .validationOK(types)) {
-            eligible_checks <- TRUE
-            idx <- .matchIds(cells$cell_id, geometry$cell_id)
-            for (i in seq_along(idx)) {
-                check <- paste0("geometry.cell[", i, "]")
-                out[[length(out) + 1L]] <- if (is.na(idx[i])) {
-                    .validationUnknown(paste0(check, ".presence"),
-                                       "Census cell geometry unavailable")
-                } else {
-                    .geometryCellChecks(geometry, idx[i], check)
-                }
-            }
+            eligibleChecks <- TRUE
+            out <- c(out, .geometryCensusCells(geometry, nrow(cells),
+                membershipIndex))
         }
     }
-    if (!eligible_checks) {
+    if (!eligibleChecks) {
         out[[length(out) + 1L]] <- .validationUnknown("geometry.eligibility",
             "Cell eligibility unchecked after census/identity/type failure")
     }
-    ref_info <- NULL
-    if (!is.null(reference)) {
-        ref <- .coordinateReference(reference)
-        ref$check <- "geometry.reference"
-        out[[length(out) + 1L]] <- ref
-        if (.validationOK(ref)) {
-            ref_info <- reference@coordinate_info
-            ref_info$specimen_id <- reference@specimen_id
+    out
+}
+
+.geometryReference <- function(reference) {
+    ref <- .coordinateReference(reference)
+    ref$check <- "geometry.reference"
+    info <- NULL
+    if (.validationOK(ref)) {
+        info <- reference@coordinate_info
+        info$specimen_id <- reference@specimen_id
+    }
+    list(report = ref, info = info)
+}
+
+#' Validate optional cell geometry without repair
+#'
+#' Geometry is external to core objects. Polygons, multipolygons and holes are
+#' supported; overlaps are allowed. Cell IDs are matched exactly to the complete
+#' census. No geometry is repaired, buffered, clipped, simplified or
+#' transformed.
+#' @param geometry An sf object with explicit cell_id, or NULL when absent.
+#' @param cells A DataFrame containing cell_id or a SegmentationPartition
+#' census.
+#' @param coordinate_info Optional uniquely named coordinate declaration
+#' SimpleList
+#' with the fields described in validateCoordinates().
+#' @param reference Optional SegmentationSet for specimen/declaration
+#' consistency.
+#' @param strict Logical scalar. Stop ONLY for FAIL/error findings. Invalid,
+#' empty, nonpositive-area and nonfinite supplied geometry is FAIL/warning
+#' and ineligible; these findings alone never cause strict mode to throw.
+#' @return A DataFrame with character check, status, severity and message
+#' columns.
+#' Missing census geometry is UNKNOWN/note; absent geometry
+#' NOT_APPLICABLE/note.
+#' Supplied geometry without optional sf is unchecked UNKNOWN/warning.
+#' Unknown/duplicate IDs, unsupported types and known conflicts are
+#' FAIL/error.
+#' Geographic planar area is unchecked. Declaration consistency alone cannot
+#' attest source linkage or registration.
+#' @details
+#' Per-cell check labels geometry.cell[i] refer to original census row i.
+#' Geometry rows are aligned by exact IDs, including cells without geometry.
+#' These diagnostics do not return altered geometry or certify spatial sources.
+#' @examples
+#' validateGeometry(NULL, S4Vectors::DataFrame(cell_id = "c1"), strict = TRUE)
+#' if (requireNamespace("sf", quietly = TRUE)) {
+#'     ring <- rbind(c(0, 0), c(1, 0), c(1, 1), c(0, 1), c(0, 0))
+#'     g <- sf::st_sf(cell_id = "c1",
+#'         geometry = sf::st_sfc(sf::st_polygon(list(ring))))
+#'     validateGeometry(g, S4Vectors::DataFrame(cell_id = "c1"), strict = TRUE)
+#' }
+#' @export
+validateGeometry <- function(geometry, cells, coordinate_info = NULL,
+    reference = NULL, strict = FALSE) {
+    if (is.null(geometry)) {
+        return(.validationFinish(.validationReport("geometry.presence",
+            "NOT_APPLICABLE", message = "Optional geometry not supplied"),
+            strict))
+    }
+    input <- .validationCheck("geometry.input",
+        if (inherits(geometry, "sf")) TRUE else "Expected sf with cell_id")
+    if (!.validationOK(input)) {
+        return(.validationFinish(input, strict))
+    }
+    if (!.geometryAvailable()) {
+        dependency <- .validationReport("geometry.dependency", "UNKNOWN",
+            "warning", "Optional sf unavailable; geometry was not checked")
+        return(.validationFinish(.validationBind(list(input, dependency)),
+            strict))
+    }
+    structure <- .validationCheck("geometry.structure", {
+        sfc <- sf::st_geometry(geometry)
+        if (!inherits(sfc, "sfc") || length(sfc) != nrow(geometry)) {
+            stop("Malformed sf geometry column or row count")
         }
+        TRUE
+    })
+    if (!.validationOK(structure)) {
+        return(.validationFinish(.validationBind(list(input, structure,
+            .validationUnknown("geometry.scientific",
+                "Geometry checks unavailable after structural failure"))),
+            strict))
+    }
+    out <- .geometryCensusChecks(geometry, cells, input, structure)
+    refInfo <- NULL
+    if (!is.null(reference)) {
+        ref <- .geometryReference(reference)
+        out[[length(out) + 1L]] <- ref$report
+        refInfo <- ref$info
     }
     out[[length(out) + 1L]] <- .coordinateDeclarations(coordinate_info,
-        reference = ref_info, prefix = "geometry")
+        reference = refInfo, prefix = "geometry")
     out[[length(out) + 1L]] <- .geometryCRSChecks(geometry, coordinate_info)
     .validationFinish(.validationBind(out), strict)
 }

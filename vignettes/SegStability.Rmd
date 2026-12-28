@@ -1,297 +1,552 @@
 ---
-title: "SegStability: correspondence from shared molecules"
+title: >-
+    SegStability: how segmentation choices change
+    molecule-to-cell conclusions
 author: "Rama Krishna Pudota"
 date: "`r format(Sys.Date(), '%d %B %Y')`"
 output:
-  BiocStyle::html_document:
-    toc: true
-    toc_depth: 2
+    BiocStyle::html_document:
+        toc: true
+        toc_depth: 2
 vignette: >
-  %\VignetteIndexEntry{SegStability: correspondence from shared molecules}
-  %\VignetteEngine{knitr::rmarkdown}
-  %\VignetteEncoding{UTF-8}
+    %\VignetteIndexEntry{SegStability: segmentation choices and conclusions}
+    %\VignetteEngine{knitr::rmarkdown}
+    %\VignetteEncoding{UTF-8}
 ---
 
+<!-- Assisted-by: Claude Code (Anthropic) -->
+
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.align = "center",
+    dpi = 110)
+hasME <- requireNamespace("MoleculeExperiment", quietly = TRUE)
 ```
 
-# Introduction
+# One molecule universe, two segmentations
 
-Different cell boundaries can assign the same detected molecule to different
-cells. SegStability describes that correspondence and its effect on categorical
-cell-state conclusions. It compares alternative segmentations of **one
-immutable molecule universe**. Each molecule needs an exact, stable ID, and
-each segmentation needs a complete cell census and one explicit status per
-molecule: `assigned`, `unassigned`, or `ambiguous`. An ambiguous molecule is
-never assigned to a candidate cell by the package.
+Molecule-resolved spatial transcriptomics detects individual transcripts. A
+**cell segmentation** then decides which cell each molecule belongs to. Two
+reasonable segmentations of the same tissue disagree about some molecules, so
+cell-level conclusions, such as a cell's state, can change with the choice.
 
-The examples below use 24 synthetic molecules. Coordinates and state labels are
-illustrative and have no biological interpretation. The example includes empty
-cells, an unassigned molecule on each side, and one ambiguous molecule with two
-recorded candidates. See `?segmentationExample` for its tables.
+SegStability describes that sensitivity. It compares alternative segmentations
+of **one fixed molecule universe**, counts how molecules move between cells,
+and shows how a categorical cell-state result depends on the segmentation. It
+does not run a segmentation, say which one is better, or decide what is
+biologically correct. Terms are defined as they appear and collected in
+`?segStabilityGlossary`.
+
+The example below is synthetic: 24 molecules on a toy grid and two made-up
+segmentations. The coordinates and cell states are illustrative and have no
+biological meaning. The example has no cell outlines, so none are drawn.
+
+```{r library}
+library(SegStability)
+data("segmentationExample", package = "SegStability")
+d <- segmentationExample
+```
+
+```{r fig-molecules, echo=FALSE, fig.width=7.5, fig.height=3.5}
+#| fig.cap: >-
+#|   The same 24 synthetic molecules (identical coordinates and IDs) under
+#|   two segmentations. Colour and the printed label give the assigned
+#|   cell. Grey crosses are unassigned and black diamonds are ambiguous
+#|   molecules. Cells a0 and b0 have no molecules, so they cannot appear
+#|   here.
+mol <- d$molecules
+pal <- c("#E69F00", "#56B4E9", "#009E73", "#F0E442", "#0072B2", "#D55E00",
+    "#CC79A7")
+xlim <- range(mol$x) + c(-0.6, 0.6)
+ylim <- range(mol$y) + c(-0.6, 0.6)
+op <- par(mfrow = c(1, 2), mar = c(4, 4, 2, 1), oma = c(2.5, 0, 0, 0))
+for (side in c("first", "second")) {
+    a <- d$assignments[[side]]
+    a <- a[match(mol$molecule_id, a$molecule_id), ]
+    cellIds <- setdiff(d$cells[[side]]$cell_id, NA)
+    col <- pal[match(a$cell_id, cellIds)]
+    plot(mol$x, mol$y, type = "n", xlim = xlim, ylim = ylim, asp = 1,
+        xlab = "x (synthetic units)", ylab = "y (synthetic units)",
+        main = paste(side, "segmentation"))
+    isAssigned <- a$status == "assigned"
+    points(mol$x[isAssigned], mol$y[isAssigned], pch = 21, cex = 2.2,
+        bg = col[isAssigned], col = "grey20")
+    text(mol$x[isAssigned], mol$y[isAssigned], a$cell_id[isAssigned],
+        cex = 0.6)
+    isNone <- a$status == "unassigned"
+    points(mol$x[isNone], mol$y[isNone], pch = 4, cex = 1.8, lwd = 2,
+        col = "grey40")
+    isAmbiguous <- a$status == "ambiguous"
+    points(mol$x[isAmbiguous], mol$y[isAmbiguous], pch = 18, cex = 2.4,
+        col = "black")
+    text(mol$x, mol$y - 0.33, mol$molecule_id, cex = 0.45, col = "grey40")
+}
+par(fig = c(0, 1, 0, 1), oma = c(0, 0, 0, 0), mar = c(0, 0, 0, 0), new = TRUE)
+plot(0, 0, type = "n", axes = FALSE, xlab = "", ylab = "")
+legend("bottom", horiz = TRUE, bty = "n", cex = 0.8,
+    legend = c("assigned (colour, label = cell)", "unassigned", "ambiguous"),
+    pch = c(21, 4, 18), pt.bg = c("#56B4E9", NA, NA),
+    col = c("grey20", "grey40", "black"), pt.cex = c(1.6, 1.4, 1.8))
+par(op)
+```
+
+Each molecule has one of three **assignment statuses** in each segmentation:
+`assigned` to exactly one cell, `unassigned`, or `ambiguous` (more than one
+possible cell). SegStability keeps the three apart and never forces an
+ambiguous molecule into its nearest cell. Each segmentation also lists a
+complete **cell census**, including cells with no molecules, such as `a0` and
+`b0`.
 
 # Installation
 
-Before Bioconductor acceptance, install the development package from its
-public GitHub repository. The commands below are for an interactive R session;
-this vignette does not run them.
+While the package is under Bioconductor review, install the development
+version from GitHub in an interactive R session. MoleculeExperiment is optional
+and is only needed to reproduce the genuine-container workflow below. This
+vignette does not run these commands.
 
 ```{r installation, eval=FALSE}
 install.packages(c("BiocManager", "remotes"))
 BiocManager::install(c("S4Vectors", "BiocStyle"))
+BiocManager::install("MoleculeExperiment")  # optional
 remotes::install_github("ramakrishna-p21/SegStability", build_vignettes = TRUE)
 ```
 
-```{r data}
-library(SegStability)
-data("segmentationExample", package = "SegStability")
-d <- segmentationExample
-names(d)
-head(d$molecules[, c("molecule_id", "feature_id")])
+# Building inputs from Bioconductor containers
+
+The pieces involved are:
+
+* **Molecule universe**: one table of exact molecule IDs, features and
+    coordinates, shared by every segmentation.
+* **Assignment status**: for each segmentation, one status per molecule and a
+    cell for assigned molecules.
+* **Cell census**: for each segmentation, every cell it defines, including
+    empty ones.
+* **Ambiguity evidence**: the candidate cells recorded for ambiguous molecules.
+* **`SegmentationPartition`**: one segmentation's census and statuses, bound to
+    the universe.
+* **`SegmentationSet`**: the partitions to be compared, bound to the same
+    universe.
+
+`segmentationExample` is an `S4Vectors::SimpleList` of `DataFrame` tables. Its
+`molecules` table is the universe, and `cells`, `assignments` and `ambiguity`
+hold one entry per segmentation. `states` holds the cell states used later.
+
+```{r data-look}
+d$molecules[seq_len(3L), ]
+d$assignments$first[22:24, ]
 ```
 
-# Build and inspect a segmentation set
+When the optional
+[MoleculeExperiment](https://bioconductor.org/packages/MoleculeExperiment)
+package is installed, the example builds a genuine container from the shipped
+molecule table, grouped by feature. In this example that container supplies
+only the molecule source: IDs, features and coordinates.
+`fromMoleculeExperiment()` reads them back with their original IDs. The
+assignments and cell census are independent evidence that you provide, here
+from the shipped tables, as you would from your own segmentation outputs.
+The `sample_id` is the container's sample key, and `specimen_id` names the
+analysis specimen. They are different things.
 
-The constructor matches assignment rows by molecule ID. Their row order has no
-identity meaning. `cells` lists every cell, including those with no assigned
-molecules. Candidate evidence is separate from the assignment's unresolved
-status.
-
-```{r construction}
-make_partition <- function(side) {
-    a <- d$assignments[[side]]
-    ambiguity <- d$ambiguity[[side]]
-    if (!is.null(ambiguity)) {
-        ambiguity <- S4Vectors::SimpleList(
-            evidence = S4Vectors::DataFrame(ambiguity$evidence),
-            candidates = S4Vectors::DataFrame(ambiguity$candidates))
-    }
-    SegmentationPartition(d$molecules, side, d$cells[[side]],
-                          a$molecule_id, a$status, a$cell_id,
-                          ambiguity = ambiguity)
+```{r construct-container}
+if (hasME) {
+    m <- d$molecules
+    me <- MoleculeExperiment::MoleculeExperiment(
+        molecules = list(detected = list(
+            roi = as.list(S4Vectors::split(m, m$feature_id)))))
+    first <- fromMoleculeExperiment(me, assay = "detected", sample_id = "roi",
+        name = "first", specimen_id = "synthetic-example", universe = m,
+        coordinate_cols = c(x = "x", y = "y"), cells = d$cells$first,
+        assignments = d$assignments$first, ambiguity = d$ambiguity$first)
+    second <- fromMoleculeExperiment(me, assay = "detected", sample_id = "roi",
+        name = "second", specimen_id = "synthetic-example", universe = m,
+        coordinate_cols = c(x = "x", y = "y"), cells = d$cells$second,
+        assignments = d$assignments$second)
 }
-ss <- SegmentationSet(d$molecules,
-    list(first = make_partition("first"),
-         second = make_partition("second")),
-    specimen_id = "synthetic-example")
-segmentationNames(ss)
-segmentationInfo(ss)[, c("name", "n_cells", "n_molecules")]
 ```
 
-`[[` retrieves a named, universe-bound partition. `assignmentData()` returns
-the original external molecule IDs, semantic statuses, and typed cell IDs in
-shared-universe order. Missing cell IDs for unresolved assignments are retained.
-Coordinate declarations can be read from either set or comparison summaries;
-reading a declaration does not certify spatial compatibility.
+Each call returns the arguments for `SegmentationSet()` with one validated
+partition. To compare two segmentations, put both partitions in one set. First
+check that both imports share the same universe and context, so that no context
+is silently discarded.
 
-```{r access}
-cellCensus(ss[["first"]])
-tail(assignmentData(ss, "first"), 4)
-summary(ss)$coordinate_info
+```{r assemble-container}
+if (hasME) {
+    context <- c("molecules", "specimen_id", "coordinate_info", "provenance",
+        "metadata")
+    stopifnot(identical(first[context], second[context]))
+    args <- as.list(first)
+    args$segmentations <- S4Vectors::SimpleList(
+        first = first$segmentations[["first"]],
+        second = second$segmentations[["second"]])
+    ss <- do.call(SegmentationSet, args)
+}
 ```
 
-# Correspondence across segmentations
+Without MoleculeExperiment the same set is built directly from the shipped
+tables.
+
+```{r construct-direct}
+if (!hasME) {
+    a <- d$assignments
+    first <- SegmentationPartition(d$molecules, "first", d$cells$first,
+        a$first$molecule_id, a$first$status, a$first$cell_id,
+        ambiguity = d$ambiguity$first)
+    second <- SegmentationPartition(d$molecules, "second", d$cells$second,
+        a$second$molecule_id, a$second$status, a$second$cell_id)
+    ss <- SegmentationSet(d$molecules, list(first = first, second = second),
+        specimen_id = "synthetic-example")
+}
+```
+
+This build used the
+**`r if (hasME) "MoleculeExperiment adapter" else "direct construction"`**
+path. Both give the same set. The universe is matched by exact molecule ID,
+never by row order or by feature grouping.
+
+```{r set-look}
+ss
+```
+
+# Correspondence between the segmentations
 
 ```{r comparison}
 cmp <- compareSegmentations(ss, "first", "second")
-summary(cmp)$coordinate_info
-edge <- correspondenceEdges(cmp)
-edge_table <- data.frame(
-    first = cellSummary(cmp, "first")$cell_id[S4Vectors::from(edge)],
-    second = cellSummary(cmp, "second")$cell_id[S4Vectors::to(edge)],
-    weight = S4Vectors::mcols(edge)$weight)
-edge_table
-componentSummary(cmp)[, c("component_id", "component_class")]
+edges <- correspondenceEdges(cmp)
 ```
 
-An edge weight counts molecules uniquely assigned to its two endpoint cells.
-For a first-side cell, $N_X$ is its complete uniquely assigned molecule count;
-for a second-side cell, the corresponding count is $N_A$. Endpoint fractions
-divide the edge weight by that endpoint's own denominator. The denominator is
-independent of how many molecules the other segmentation assigned. For example,
-the first-side `a1` has five assigned molecules, including `m21`, which is
-unassigned on the second side;
-its edge to `b1` therefore has fraction `4/5`.
+A **correspondence edge** links a first-side cell to a second-side cell that
+share at least one assigned molecule. Its **weight** is the number of shared
+molecules. Each cell's **assigned mass** is its complete count of uniquely
+assigned molecules, counted on its own, not from the edges. An edge's
+**directional fraction** is its weight divided by one endpoint's assigned mass.
+For example, `a1` has `r cellSummary(cmp, "first")$assigned_mass[1]` assigned
+molecules. Its edge to `b1` has weight `r S4Vectors::mcols(edges)$weight[1]`, so
+the fraction on `a1`'s side is `r S4Vectors::mcols(edges)$fraction_1[1]`. The
+molecule `m21` is unassigned on the second side, so it does not appear in any
+edge.
 
-Dominance uses the complete graph. Exact maximum ties remain ties; a reciprocal
-anchor requires one unique maximum at each endpoint. Connected components
-include empty and unmatched census cells. Component labels such as `split` and
-`merge` describe graph shape, rather than biological division or a preferred
-segmentation.
-
-```{r accounting}
-cellSummary(cmp, "first")[, c("cell_id", "assigned_mass", "matched_mass",
-                               "unmatched_mass", "dominance_count")]
-assignmentSummary(cmp)[assignmentSummary(cmp)$n_molecules > 0, ]
+```{r fig-graph, echo=FALSE, fig.width=7.5, fig.height=5}
+#| fig.cap: >-
+#|   Correspondence graph from correspondenceEdges(). Line width and the
+#|   number on each edge show shared molecules. Both complete censuses are
+#|   shown, including the isolates a0 and b0. Node fill gives the
+#|   connected-component class; the number in brackets is the cell's
+#|   assigned mass.
+mc <- S4Vectors::mcols(edges)
+cs1 <- cellSummary(cmp, "first")
+cs2 <- cellSummary(cmp, "second")
+comp <- componentSummary(cmp)
+classCol <- c(one_to_one = "#009E73", split = "#0072B2", merge = "#E69F00",
+    unmatched = "#BBBBBB")
+y1 <- seq(1, 0, length.out = nrow(cs1))
+y2 <- seq(1, 0, length.out = nrow(cs2))
+from <- S4Vectors::from(edges)
+to <- S4Vectors::to(edges)
+recip <- mc$reciprocal_dominant
+tie <- (mc$dominant_1 & !mc$unique_dominant_1) |
+    (mc$dominant_2 & !mc$unique_dominant_2)
+relation <- ifelse(recip, "reciprocal unique dominance",
+    ifelse(tie, "involves an exact dominance tie",
+        "other (unique, not reciprocal)"))
+relationStyle <- S4Vectors::DataFrame(
+    relation = c("reciprocal unique dominance",
+        "involves an exact dominance tie",
+        "other (unique, not reciprocal)"),
+    lty = c(1, 2, 3), col = c("black", "#D55E00", "grey40"))
+edgeStyle <- relationStyle[match(relation, relationStyle$relation), ]
+op <- par(mar = c(5, 0.5, 2.5, 0.5))
+plot(0, 0, type = "n", xlim = c(-0.45, 1.45), ylim = c(-0.42, 1.2),
+    axes = FALSE, xlab = "", ylab = "")
+segments(0, y1[from], 1, y2[to], lwd = 1.5 * mc$weight, lty = edgeStyle$lty,
+    col = edgeStyle$col)
+# Label near the end where the edges sharing a node fan out.
+nFrom <- tabulate(from, nrow(cs1))[from]
+nTo <- tabulate(to, nrow(cs2))[to]
+at <- ifelse(nFrom > 1 & nTo == 1, 0.72,
+    ifelse(nTo > 1 & nFrom == 1, 0.28, 0.5))
+mx <- at
+my <- y1[from] + at * (y2[to] - y1[from])
+points(mx, my, pch = 21, cex = 2.4, bg = "white", col = "grey40")
+text(mx, my, mc$weight, cex = 0.85)
+for (side in seq_len(2L)) {
+    cs <- if (side == 1) cs1 else cs2
+    ys <- if (side == 1) y1 else y2
+    x <- side - 1
+    points(rep(x, nrow(cs)), ys, pch = 21, cex = 3,
+        bg = classCol[comp$component_class[cs$component_id]], col = "grey20")
+    label <- paste0(cs$cell_id, " (", cs$assigned_mass, ")",
+        ifelse(cs$partner_count == 0, " isolate", ""))
+    text(x, ys, label, pos = if (side == 1) 2 else 4, offset = 1.4, cex = 0.85)
+}
+text(c(0, 1), 1.17, c("first segmentation", "second segmentation"), font = 2)
+present <- relationStyle[relationStyle$relation %in% relation, ]
+legend("bottom", ncol = 3, bty = "n", cex = 0.8, lwd = 2,
+    legend = c(names(classCol), present$relation),
+    pch = c(rep(21, 4), rep(NA, nrow(present))),
+    pt.bg = c(classCol, rep(NA, nrow(present))), pt.cex = 1.6,
+    lty = c(rep(NA, 4), present$lty),
+    col = c(rep("grey20", 4), present$col))
+par(op)
 ```
 
-# Categorical cell-state stability
+Two different structures are drawn.
 
-Cell states are supplied separately and keyed by census cell ID. Comparable
-state names should use one shared vocabulary. A missing label is unresolved,
-and never counted as disagreement. The example has 20 shared molecules, of
-which 18 have labels on both endpoint cells: 15 share a label and three differ.
-The original first and second assigned denominators are 21 and 22.
+* **Connected components** group cells linked by any chain of edges. The class
+    describes shape: `one_to_one`, `split` (one first-side cell facing several),
+    `merge` (several facing one), or `unmatched` for an **isolate**, a cell with
+    no edge. These are summaries of graph shape, not biological division or
+    fusion.
+* **Dominance** looks at each cell's heaviest edge. When several edges tie for
+    heaviest, all are kept and none is chosen. **Reciprocal dominance** needs a
+    unique heaviest edge at both ends of the same edge. Only `a1`-`b1` meets
+    it here (solid line). Every other edge here involves an exact tie (dashed),
+    so none is reciprocal. Reciprocal dominance underlies
+    the optional reciprocal-anchor topology described at the end.
+
+```{r components}
+componentSummary(cmp)[, c("component_id", "n_segmentation_1",
+    "n_segmentation_2", "component_class")]
+```
+
+# Does the cell state change?
+
+Cell states are supplied separately as a table of `cell_id` and `state`, one
+row per census cell. Here they are made-up labels. A missing label is
+**unresolved**. It is counted separately and is never counted as a
+disagreement.
 
 ```{r states}
 state <- stateStability(cmp, d$states)
 state$global[, c("matched_mass", "resolved_mass", "same_state_mass",
-                 "different_state_mass", "unresolved_label_mass")]
+    "different_state_mass", "unresolved_label_mass")]
 ```
 
-# Reading support sensitivity
+```{r fig-states, echo=FALSE, fig.width=7.5, fig.height=2.4}
+#| fig.cap: >-
+#|   Composition of the shared molecules by cell state, from
+#|   stateStability(). Molecules in cells whose state is unresolved are
+#|   shown hatched and are not counted as differing.
+g <- state$global
+vals <- c(same = g$same_state_mass, different = g$different_state_mass,
+    unresolved = g$unresolved_label_mass)
+cols <- c("#009E73", "#D55E00", "#BBBBBB")
+op <- par(mar = c(4, 1, 3, 1))
+bp <- barplot(as.matrix(vals), horiz = TRUE, col = cols, border = "grey20",
+    density = c(NA, NA, 25), angle = 45, xlim = c(0, g$matched_mass),
+    xlab = "shared molecules (shared mass)", axes = TRUE)
+legend("top", horiz = TRUE, bty = "n", inset = c(0, -0.45), xpd = NA,
+    cex = 0.85,
+    fill = cols, density = c(NA, NA, 25), angle = 45,
+    legend = paste(names(vals), vals))
+par(op)
+```
 
-`supportSensitivity()` selects edges in each requested direction when their
-weight divided by the **original** assigned mass of that direction's endpoint
-meets the threshold. The directions are separate calculations. Filtering does
-not change the primary graph, its dominance, components, census, or
-denominators.
+Of the `r g$matched_mass` shared molecules, `r g$resolved_mass` sit in cell
+pairs whose two states are both supplied: `r g$same_state_mass` agree and
+`r g$different_state_mass` differ. The other `r g$unresolved_label_mass` have a
+missing label and stay unresolved. The first and second segmentations assign
+`r g$assigned_mass_1` and `r g$assigned_mass_2` molecules, and the result is
+conditional on the labels supplied.
+
+# Support sensitivity
+
+A single shared molecule can make an edge. **Directional support** keeps only
+edges whose directional fraction is at least a threshold. First- and
+second-side directions are computed separately, each with its own original
+assigned masses.
 
 ```{r support}
-support <- supportSensitivity(cmp, thresholds = c(0, 0.6),
-                              states = d$states)
-as.data.frame(support[, c("direction", "threshold", "original_matched_mass",
-                         "retained_mass", "excluded_matched_mass",
-                         "unmatched_mass", "assigned_mass")])
+support <- supportSensitivity(cmp, thresholds = c(0, 0.5, 0.75, 0.8, 1),
+    states = d$states)
+support[support$threshold == 0.75,
+    c("direction", "threshold", "original_matched_mass", "retained_mass",
+        "excluded_matched_mass", "unmatched_mass", "assigned_mass")]
 ```
 
-`retained_mass` counts shared molecules on selected edges;
-`excluded_matched_mass` counts originally shared molecules on filtered edges.
-`unmatched_mass` is the original assigned mass with no partner in the other
-segmentation. These are different losses. `assigned_mass` stays at the original
-denominator. The `cells` and `components` columns hold detailed tables for
-each direction and threshold; they retain original census and component rows.
-State columns describe the selected edges when labels were supplied. With
-`states = NULL`, state-dependent fields are `NA`, rather than zero. Missing
-labels remain unresolved. `endpoint_unavailable_cells` counts cells with a
-missing supplied state. `total_nonestimable_cells` counts zero-assigned cells;
-`conditional_nonestimable_cells` counts cells with no selected resolved mass.
-These fields distinguish an unavailable ratio from a measured value of zero.
-
-```{r support-detail}
-support$cells[[2]][["first"]][, c("cell_id", "assigned_mass",
-                                 "selected_retained_mass",
-                                 "selected_removed_mass")]
-support$components[[2]][, c("component_id", "component_class",
-                            "original_matched_mass", "selected_retained_mass")]
-```
-
-# Optional spatial evidence
-
-`anchorTopology()` requires an observation window, polygon geometry and a
-qualified common coordinate declaration. Eligible reciprocal anchors and their
-fan classes are derived from the complete correspondence graph. Missing or
-ineligible geometry remains explicit. `compareGeometry()` measures polygon
-overlap as separate evidence; its maximum-IoU matching is a derived alignment
-and does not replace shared-molecule correspondence. Neither function repairs,
-transforms or clips source geometry.
-
-This toy spatial example is run only when the optional `sf` package is present.
-The coordinate declaration here is supplied for the constructed toy polygons;
-it should never be inferred from an unqualified real dataset.
-
-```{r geometry}
-if (requireNamespace("sf", quietly = TRUE)) {
-    ring <- rbind(c(1, 1), c(2, 1), c(2, 2), c(1, 2), c(1, 1))
-    polygon <- sf::st_sfc(sf::st_polygon(list(ring)))
-    geometry <- list(
-        first = sf::st_sf(cell_id = "a1", geometry = polygon),
-        second = sf::st_sf(cell_id = "b1", geometry = polygon))
-    info <- S4Vectors::SimpleList(
-        units = "micrometres", origin = c(0, 0),
-        axis_directions = c("right", "up"),
-        transforms = S4Vectors::SimpleList(),
-        registration = "synthetic common XY",
-        specimen_id = "synthetic-example")
-    window <- c(xmin = 0, xmax = 10, ymin = 0, ymax = 10)
-    topology <- anchorTopology(cmp, geometry, window, info)
-    overlap <- compareGeometry(cmp, geometry, info)
-    head(topology$anchors)
-    head(overlap$pairs)
+```{r fig-support, echo=FALSE, fig.width=7.5, fig.height=4}
+#| fig.cap: >-
+#|   Shared molecules kept by each direction as the threshold rises, from
+#|   supportSensitivity(). A point marks the value at each threshold, which
+#|   includes edges exactly at the threshold. The curve drops immediately
+#|   to the right of a threshold. The dotted line marks the original shared
+#|   mass.
+cols <- c(first = "#0072B2", second = "#D55E00")
+original <- support$original_matched_mass[1]
+op <- par(mar = c(5, 4, 1, 1))
+plot(NA, xlim = c(0, 1), ylim = c(0, 22), xlab = "",
+    ylab = "retained shared molecules", xaxt = "n")
+thr <- sort(unique(support$threshold))
+axis(1, thr, labels = FALSE)
+# Stagger the labels of thresholds that sit close together (0.75 and 0.8).
+close <- c(FALSE, diff(thr) < 0.1)
+mtext(thr[!close], side = 1, at = thr[!close], line = 1)
+mtext(thr[close], side = 1, at = thr[close], line = 2.1)
+mtext("support threshold", side = 1, line = 3.6)
+abline(h = original, lty = 3, col = "grey40")
+for (side in c("first", "second")) {
+    s <- support[support$direction == side, ]
+    s <- s[order(s$threshold), ]
+    lines(s$threshold, s$retained_mass, type = "S", lwd = 2, col = cols[[side]],
+        lty = if (side == "first") 1 else 2)
+    points(s$threshold, s$retained_mass, pch = if (side == "first") 16 else 17,
+        cex = 1.4, col = cols[[side]])
 }
+legend("bottomleft", bty = "n", lwd = c(2, 2, 1), lty = c(1, 2, 3),
+    pch = c(16, 17, NA), col = c(cols, "grey40"),
+    legend = c("first direction", "second direction",
+        paste0("original shared mass (", original, ")")))
+par(op)
 ```
 
-# Agreement among segmentation runs
+```{r support-values, include=FALSE}
+atThreshold <- support$direction == "first" & support$threshold == 0.75
+```
 
-When the same molecule universe has multiple stochastic segmentation runs,
-`replicateAgreement()` reports all nine assignment-status combinations and an
-adjusted Rand index (ARI) on **jointly assigned molecules only**. Run-local cell
-names are never treated as corresponding identities. This illustration relabels
-the synthetic first partition to show the label-invariant calculation; it is
-not a claim about variability of a real stochastic algorithm.
+Filtering changes only what is kept. The primary graph, dominance, components,
+census and assigned masses stay as computed. Two losses are different:
+`unmatched_mass` is assigned mass with no partner in the other segmentation at
+all, and does not change with the threshold. `excluded_matched_mass` is shared
+mass on edges removed by the threshold. At 0.75 in the first direction,
+`r support$excluded_matched_mass[atThreshold]`
+shared molecules are excluded while
+`r support$unmatched_mass[atThreshold]`
+is unmatched. State-agreement columns can be read for the same selections; see
+`?supportSensitivity`.
+
+```{r verify-hidden, include=FALSE}
+# Checks run at build time; failures stop the vignette.
+stopifnot(g$matched_mass == 20, g$resolved_mass == 18,
+    g$same_state_mass == 15, g$different_state_mass == 3,
+    g$unresolved_label_mass == 2)
+for (k in seq_len(2L)) {
+    side <- c("first", "second")[k]
+    s <- support[support$direction == side, ]
+    kept <- outer(mc[[paste0("fraction_", k)]], s$threshold, ">=")
+    expected <- colSums(mc$weight * kept)
+    stopifnot(isTRUE(all.equal(as.numeric(s$retained_mass), expected)))
+}
+stopifnot(hasME == requireNamespace("MoleculeExperiment", quietly = TRUE))
+```
+
+# Optional: spatial geometry and run-to-run agreement
+
+If cell outlines are available, `anchorTopology()` and `compareGeometry()`
+use them as separate evidence. They need an observation window, polygons and a
+common coordinate declaration (units, origin, axes, registration), which
+SegStability checks, but never repairs, clips or transforms. Missing geometry
+stays explicit. When the polygons live in a `SpatialFeatureExperiment`,
+`geometryFromSpatialFeatureExperiment()` reads them through an explicit
+geometry-to-cell map. That optional adapter is documented in its help page and
+is not run here. A **reciprocal anchor** is a reciprocally dominant pair that
+also meets the spatial rules; its fan classes (`one_to_one_like`, `split_like`,
+`merge_like`, `complex`) describe dominance patterns, not verified errors. The
+toy polygon below is only a runnable stand-in and is not derived from the
+synthetic molecules.
+
+```{r geometry, eval=requireNamespace("sf", quietly = TRUE)}
+ring <- rbind(c(1, 1), c(2, 1), c(2, 2), c(1, 2), c(1, 1))
+polygon <- sf::st_sfc(sf::st_polygon(list(ring)))
+geometry <- list(first = sf::st_sf(cell_id = "a1", geometry = polygon),
+    second = sf::st_sf(cell_id = "b1", geometry = polygon))
+info <- S4Vectors::SimpleList(units = "micrometres", origin = c(0, 0),
+    axis_directions = c("right", "up"), transforms = S4Vectors::SimpleList(),
+    registration = "synthetic common XY", specimen_id = "synthetic-example")
+window <- c(xmin = 0, xmax = 10, ymin = 0, ymax = 10)
+anchorTopology(cmp, geometry, window, info)$anchors
+```
+
+Stochastic segmentation algorithms can give different cells on repeated runs.
+`replicateAgreement()` aligns runs by molecule ID, never by cell name. Here the
+same partition is given two unrelated sets of cell names. The full census,
+assignment statuses and ambiguity evidence are kept, with the candidate cells
+renamed to match. The agreement is unchanged.
 
 ```{r replicates}
 a <- d$assignments$first
-a$cell_id <- ifelse(is.na(a$cell_id), NA_character_,
-                    paste0("runA_", a$cell_id))
-b <- d$assignments$first
-b$cell_id <- ifelse(is.na(b$cell_id), NA_character_,
-                    paste0("runB_", b$cell_id))
-runA_cells <- data.frame(cell_id = paste0("runA_", d$cells$first$cell_id))
-runB_cells <- data.frame(cell_id = paste0("runB_", d$cells$first$cell_id))
-runA <- SegmentationPartition(d$molecules, "runA", runA_cells,
-    a$molecule_id, a$status, a$cell_id)
-runB <- SegmentationPartition(d$molecules, "runB", runB_cells,
-    b$molecule_id, b$status, b$cell_id)
+amb <- d$ambiguity$first
+census <- d$cells$first$cell_id
+labelsA <- paste0("runA_", census)
+labelsB <- paste0("other", seq_along(census))
+runA <- SegmentationPartition(d$molecules, "runA",
+    S4Vectors::DataFrame(cell_id = labelsA), a$molecule_id, a$status,
+    labelsA[match(a$cell_id, census)],
+    ambiguity = S4Vectors::SimpleList(evidence = amb$evidence,
+        candidates = S4Vectors::DataFrame(
+            molecule_id = amb$candidates$molecule_id,
+            cell_id = labelsA[match(amb$candidates$cell_id, census)])))
+runB <- SegmentationPartition(d$molecules, "runB",
+    S4Vectors::DataFrame(cell_id = labelsB), a$molecule_id, a$status,
+    labelsB[match(a$cell_id, census)],
+    ambiguity = S4Vectors::SimpleList(evidence = amb$evidence,
+        candidates = S4Vectors::DataFrame(
+            molecule_id = amb$candidates$molecule_id,
+            cell_id = labelsB[match(amb$candidates$cell_id, census)])))
 runs <- SegmentationSet(d$molecules, list(runA = runA, runB = runB),
                         "synthetic-example")
 replicateAgreement(runs, c("runA", "runB"))$pairwise_summary
 ```
 
-# Interoperability and interpretation
+```{r verify-replicates, include=FALSE}
+candA <- S4Vectors::to(ambiguityData(runA)$candidates)
+candB <- S4Vectors::to(ambiguityData(runB)$candidates)
+stopifnot(identical(cellCensus(runA)$cell_id[candA], labelsA[seq_len(2L)]),
+    identical(cellCensus(runB)$cell_id[candB], labelsB[seq_len(2L)]),
+    identical(ambiguityData(runA)$evidence, ambiguityData(runB)$evidence))
+agree <- replicateAgreement(runs, c("runA", "runB"))$pairwise_summary
+stopifnot(agree$status_agreement_fraction == 1, agree$ari_jointly_assigned == 1,
+    agree$n_jointly_assigned == 21)
+```
 
-`fromMoleculeExperiment()` extracts retained molecule IDs from an explicit
-assay/sample and requires separately supplied assignments and a complete cell
-census. It returns arguments for `SegmentationSet()`; source row order and
-coordinates cannot reconstruct a lost molecule ID. The small example in
-`?fromMoleculeExperiment` runs when that optional package is installed.
-`geometryFromSpatialFeatureExperiment()` extracts a keyed polygon sidecar with
-an explicit geometry-to-cell map and census; see its help page for a runnable
-guarded example. Geometry does not establish molecule correspondence or
-registration on its own.
+# A saved real-data application
 
-## A qualified Xenium application
+This section **reads a saved validation summary**; it does not run a new
+analysis. The [ovrlpy study](https://doi.org/10.1038/s41587-026-03004-8)
+released saved segmentations of Xenium mouse-brain data. A development-time
+replay used `Xenium_V1_FF_Mouse_Brain_MultiSection_1`, replicate 1, and the
+500-µm tile (9,9): x and y in [4500,5000) µm, with 199,448 original molecule
+IDs. It compared the original vendor assignment with saved Baysor v0.7.1 output
+using `compareSegmentations()` and `supportSensitivity()`. It did not evaluate
+cell states, geometry, topology or stochastic replicates.
 
-The [ovrlpy study](https://doi.org/10.1038/s41587-026-03004-8) released saved
-segmentations of Xenium mouse-brain data. A development-time replay used
-`Xenium_V1_FF_Mouse_Brain_MultiSection_1`, replicate 1, and source-defined
-500-µm tile (9,9): x and y in [4500,5000) µm. The immutable ROI universe has
-199,448 original molecule IDs. The comparison is between the original vendor
-assignment and saved Baysor v0.7.1 output. It exercised
-`compareSegmentations()` and `supportSensitivity()`; it did not evaluate cell
-states, paired geometry, topology, or stochastic replicates.
-
-The small machine-readable record is installed at
-`extdata/validation/ovrlpy_validation_summary.csv` and documented in
-`?ovrlpy_validation_summary`. The optional development-time scripts
-`scripts/prepare_ovrlpy_validation.py` and
-`scripts/reproduce_ovrlpy_validation.R` reconstruct the inputs from the
-specified public source files and check the reported results. They are not run
-while building or checking this package. No raw molecules, large segmentation
-outputs, or benchmark working files are bundled. This evaluated chunk reads
-only the bundled summary:
+The record is installed at `extdata/validation/ovrlpy_validation_summary.csv`
+(see `?ovrlpy_validation_summary`). It is read as literal text, then converted
+once to a `DataFrame`.
 
 ```{r real-data-summary}
 path <- system.file("extdata", "validation",
                     "ovrlpy_validation_summary.csv", package = "SegStability")
-validation <- read.csv(path, colClasses = "character")
+validation <- S4Vectors::DataFrame(read.csv(path, colClasses = "character",
+    na.strings = character(0), check.names = FALSE))
 validation[validation$key %in% c("roi_universe_size", "correspondence_edges",
-                                 "shared_mass"), c("key", "value")]
+    "shared_mass"), c("key", "value")]
 ```
 
-Each method's census includes native-center cells and cells assigned an ROI
-molecule; a cell crossing the tile has a denominator restricted to its own ROI
-molecules. The saved outputs differed in upstream preparation, so this is not
-an isolated boundary-method comparison. Correspondence and directional
-support describe this qualified input pair; they neither rank segmentation
-accuracy nor establish biological ground truth.
+The outputs differed in upstream preparation, so this is not an isolated
+comparison of segmentation methods. The result describes this one ROI and input
+pair. It does not rank segmentations, show broad biological generalization, or
+establish ground truth. The preparation and replay scripts in
+`scripts/` are not run while building or checking the package, and no raw
+molecules are bundled.
 
-SegStability does not run a segmentation method, infer missing provenance,
-choose a preferred segmentation, or establish biological ground truth. State
-agreement is conditional on supplied labels; geometry overlap is different
-evidence from molecule sharing. Interpret results within those inputs and
-their validation reports.
+# Interpreting results
+
+* The results describe how conclusions depend on the segmentation. They do not
+    show which segmentation is more accurate or biologically correct.
+* State agreement depends on the supplied labels, and a missing label is
+    unresolved, not a disagreement.
+* Filtering by support changes what is reported, not the original graph.
+    Higher agreement bought by dropping molecules is not better overall
+    stability.
+* Component classes and reciprocal-anchor classes describe graph and dominance
+    patterns, not biological events. Geometry overlap is separate evidence from
+    shared molecules.
+* Segmentations of the same molecules are paired, not independent replicates.
+
+Useful help topics: `?segStabilityGlossary`, `?SegmentationPartition`,
+`?compareSegmentations`, `?stateStability`, `?supportSensitivity`,
+`?fromMoleculeExperiment`, `?geometryFromSpatialFeatureExperiment` and
+`?replicateAgreement`.
+
+# Session information
 
 ```{r session-info}
 sessionInfo()

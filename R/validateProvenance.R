@@ -1,9 +1,9 @@
 # Assisted-by: OpenAI Codex
 .provenanceFields <- function() {
     c("source", "source_version", "retrieval_date", "source_hashes",
-      "software", "software_version", "software_hashes", "command",
-      "parameters", "model", "threads", "runtime", "observation_window",
-      "output_hashes")
+        "software", "software_version", "software_hashes", "command",
+        "parameters", "model", "threads", "runtime", "observation_window",
+        "output_hashes")
 }
 
 .structuredValue <- function(x) {
@@ -53,16 +53,16 @@
         return((is.character(x) && !is.object(x)) || .structuredValue(x))
     }
     if (field == "threads") {
-        return(identical(class(x), "integer") && length(x) == 1L &&
-                   (is.na(x) || x > 0L))
+        return(.plainInteger(x) && length(x) == 1L &&
+            (is.na(x) || x > 0L))
     }
     if (field == "runtime") {
         return(.baseMeasurement(x) && length(x) == 1L && !is.nan(x) &&
-                   (is.na(x) || (is.finite(x) && x >= 0)))
+            (is.na(x) || (is.finite(x) && x >= 0)))
     }
     if (field == "observation_window") {
         return((methods::is(x, "SimpleList") && !length(x)) ||
-                   .validationWindow(x))
+            .validationWindow(x))
     }
     is.character(x) && !is.object(x) && length(x) == 1L &&
         (is.na(x) || nzchar(x))
@@ -76,25 +76,26 @@
     }
     structure <- .validationCheck("provenance.structure",
         if (.namedValidationList(object)) TRUE else
-            "provenance must be a uniquely named SimpleList")
+        "provenance must be a uniquely named SimpleList")
     out <- list(structure)
     if (.validationOK(structure)) {
-        for (field in .provenanceFields()) {
+        checks <- lapply(.provenanceFields(), function(field) {
             check <- paste0("provenance.", field)
             if (!field %in% names(object)) {
                 row <- .validationReport(check, "FAIL", "error",
-                                         "Required provenance key is missing")
+                    "Required provenance key is missing")
             } else if (!.provenanceShape(field, object[[field]])) {
                 row <- .validationReport(check, "FAIL", "error",
-                                         "Malformed provenance field value")
+                    "Malformed provenance field value")
             } else if (.unknownMetadata(object[[field]])) {
                 row <- .validationUnknown(check, "Required evidence is unknown")
             } else {
                 row <- .validationReport(check, "PASS",
                     message = "Field is present and has the expected shape")
             }
-            out[[length(out) + 1L]] <- row
-        }
+            row
+        })
+        out <- c(out, checks)
     } else {
         out[[length(out) + 1L]] <- .validationUnknown("provenance.fields",
             "Field checks unavailable because provenance structure failed")
@@ -109,14 +110,14 @@
 #' Checks standardized fields without completing or changing supplied metadata.
 #' Unknown evidence remains unknown; completeness does not attest authenticity.
 #' @param object A SimpleList or a SegmentationPartition, SegmentationSet or
-#'   SegmentationComparison, whose provenance accessor supplies the metadata.
+#' SegmentationComparison, whose provenance accessor supplies the metadata.
 #' @param strict Logical scalar. Stop only if a report contains FAIL/error.
-#'   UNKNOWN and FAIL/warning findings do not themselves cause an error.
+#' UNKNOWN and FAIL/warning findings do not themselves cause an error.
 #' @return A DataFrame with character columns check, status, severity and
-#'   message.
-#'   Status is PASS, FAIL, UNKNOWN or NOT_APPLICABLE; severity is error, warning
-#'   or note. Missing required keys and malformed values are FAIL/error;
-#'   typed unknowns and appropriate empty structured values are UNKNOWN/note.
+#' message.
+#' Status is PASS, FAIL, UNKNOWN or NOT_APPLICABLE; severity is error, warning
+#' or note. Missing required keys and malformed values are FAIL/error;
+#' typed unknowns and appropriate empty structured values are UNKNOWN/note.
 #' @details
 #' Required keys are source, source_version, retrieval_date, source_hashes,
 #' software, software_version, software_hashes, command, parameters, model,

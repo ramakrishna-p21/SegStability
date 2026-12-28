@@ -14,7 +14,7 @@
     s <- s[o]
     if (length(q)) {
         start <- which(c(TRUE, q[-1L] != q[-length(q)] |
-                                  s[-1L] != s[-length(s)]))
+            s[-1L] != s[-length(s)]))
         weight <- as.numeric(diff(c(start, length(q) + 1)))
         q <- q[start]
         s <- s[start]
@@ -38,25 +38,20 @@
     dominant <- weight == maximum[index]
     count <- tabulate(index[dominant], n)
     list(dominant = dominant, unique = dominant & count[index] == 1L,
-         count = count)
+        count = count)
 }
 
 .graphComponents <- function(query, subject, n1, n2) {
     n <- as.double(n1) + n2
     if (n > .Machine$integer.max) {
         stop("Combined census exceeds supported positional index range",
-             call. = FALSE)
+            call. = FALSE)
     }
     parent <- seq_len(n)
     rank <- integer(n)
     root <- function(i) {
         r <- i
         while (parent[r] != r) r <- parent[r]
-        while (parent[i] != i) {
-            next_i <- parent[i]
-            parent[i] <<- r
-            i <- next_i
-        }
         r
     }
     for (k in seq_along(query)) {
@@ -70,12 +65,16 @@
             if (rank[a] == rank[b]) rank[a] <- rank[a] + 1L
         }
     }
-    roots <- vapply(seq_len(n), root, integer(1))
+    # Compress all paths together after the unions. Rank bounds the depth,
+    # and each jump halves the remaining distance to a root.
+    roots <- parent
+    while (any(roots != roots[roots])) roots <- roots[roots]
+    distinct <- unique(roots)
     # First occurrence fixes IDs independently of union root choices.
-    membership <- match(roots, unique(roots))
+    membership <- match(roots, distinct)
     c1 <- membership[seq_len(n1)]
     c2 <- membership[n1 + seq_len(n2)]
-    nc <- length(unique(roots))
+    nc <- length(distinct)
     sizes1 <- tabulate(c1, nc)
     sizes2 <- tabulate(c2, nc)
     list(side1 = c1, side2 = c2,
@@ -86,11 +85,11 @@
 
 .assignedMass <- function(partition) {
     as.numeric(tabulate(partition@cell_index[partition@status == 1L],
-                        nrow(partition@cells)))
+        nrow(partition@cells)))
 }
 
 .comparisonCells <- function(partition, assigned, index, weight, dominance,
-                             component) {
+    component) {
     n <- nrow(partition@cells)
     matched <- .sumByIndex(index, weight, n)
     fraction <- rep(NA_real_, n)
@@ -109,7 +108,7 @@
     S4Vectors::DataFrame(status_1 = rep(statuses, each = 3L),
         status_2 = rep(statuses, 3L),
         n_molecules = as.numeric(tabulate((p1@status - 1L) * 3L + p2@status,
-                                         9L)))
+            9L)))
 }
 
 .compareAlignedPartitions <- function(object, nm, p, r) {
@@ -131,10 +130,10 @@
         dominant_1 = d1$dominant, dominant_2 = d2$dominant,
         unique_dominant_1 = d1$unique, unique_dominant_2 = d2$unique,
         reciprocal_dominant = d1$unique & d2$unique)
-    source_provenance <- S4Vectors::SimpleList(
+    sourceProvenance <- S4Vectors::SimpleList(
         list(p@provenance, r@provenance))
-    source_runs <- S4Vectors::SimpleList(list(p@run_metadata, r@run_metadata))
-    names(source_provenance) <- names(source_runs) <- nm
+    sourceRuns <- S4Vectors::SimpleList(list(p@run_metadata, r@run_metadata))
+    names(sourceProvenance) <- names(sourceRuns) <- nm
     fingerprints <- c(p@assignment_fingerprint, r@assignment_fingerprint)
     names(fingerprints) <- nm
     .newComparison(segmentation_names = nm, cell_summary_1 = c1,
@@ -147,9 +146,9 @@
         fingerprint_algorithm = object@fingerprint_algorithm,
         schema_version = "1", coordinate_info = object@coordinate_info,
         provenance = .completeProvenance(S4Vectors::SimpleList(
-            set = object@provenance, segmentations = source_provenance)),
+            set = object@provenance, segmentations = sourceProvenance)),
         metadata = S4Vectors::SimpleList(specimen_id = object@specimen_id,
-                                       run_metadata = source_runs))
+            run_metadata = sourceRuns))
 }
 
 #' Compare two segmentations of one immutable molecule universe
@@ -159,35 +158,35 @@
 #' @md
 #' @param object A valid SegmentationSet owning the shared molecule universe.
 #' @param segmentation1,segmentation2 Distinct existing segmentation names,
-#'   each one nonmissing, nonempty character string. Order determines query
-#'   and subject sides and split/merge direction.
+#' each one nonmissing, nonempty character string. Order determines query
+#' and subject sides and split/merge direction.
 #' @details Both source assignments must retain valid shared-universe bindings
-#'   and assignment fingerprints. The universe digest is checked once and both
-#'   selected assignment digests are checked without repeating source-ID
-#'   matching. Only uniquely assigned molecules on both sides contribute to
-#'   edges; each supplies one unit to one pair before aggregation. Each own-side
-#'   denominator counts all its uniquely assigned molecules, including those
-#'   unresolved on the opposite side. Full censuses and isolates are retained.
+#' and assignment fingerprints. The universe digest is checked once and both
+#' selected assignment digests are checked without repeating source-ID
+#' matching. Only uniquely assigned molecules on both sides contribute to
+#' edges; each supplies one unit to one pair before aggregation. Each own-side
+#' denominator counts all its uniquely assigned molecules, including those
+#' unresolved on the opposite side. Full censuses and isolates are retained.
 #'
-#'   Empty censuses/universes and empty positive graphs are supported. Counts
-#'   must be exact whole values at most 2^53; scientific identifiers are never
-#'   coerced to ordinary double. No cell-by-cell dense matrix is constructed.
-#'   Combined census sizes beyond the integer positional-index range fail.
-#'   No support, state, geometry or anchor selection is performed.
+#' Empty censuses/universes and empty positive graphs are supported. Counts
+#' must be exact whole values at most 2^53; scientific identifiers are never
+#' coerced to ordinary double. No cell-by-cell dense matrix is constructed.
+#' Combined census sizes beyond the integer positional-index range fail.
+#' No support, state, geometry or anchor selection is performed.
 #' @return A validated SegmentationComparison. See
-#'   [SegmentationComparison-class]
-#'   for graph columns, side summaries, status accounting and component classes.
-#' @seealso [correspondenceEdges()], [cellSummary()], [componentSummary()],
-#'   [assignmentSummary()]
+#' [SegmentationComparison-class]
+#' for graph columns, side summaries, status accounting and component classes.
+#' @seealso
+#' [correspondenceEdges()],
+#' [cellSummary()],
+#' [componentSummary()],
+#' [assignmentSummary()],
+#' [segStabilityGlossary]
+#' @example man-roxygen/exampleComparison.R
 #' @examples
-#' m <- S4Vectors::DataFrame(molecule_id = "m", feature_id = "g")
-#' p <- SegmentationPartition(m, "first",
-#'     S4Vectors::DataFrame(cell_id = "x"), "m", "assigned", "x")
-#' q <- SegmentationPartition(m, "second",
-#'     S4Vectors::DataFrame(cell_id = "a"), "m", "unassigned", NA_character_)
-#' ss <- SegmentationSet(m, list(first = p, second = q), "specimen")
-#' cmp <- compareSegmentations(ss, "first", "second")
+#' correspondenceEdges(cmp)
 #' cellSummary(cmp, "first")
+#' componentSummary(cmp)
 #' assignmentSummary(cmp)
 #' @export
 compareSegmentations <- function(object, segmentation1, segmentation2) {
@@ -196,9 +195,9 @@ compareSegmentations <- function(object, segmentation1, segmentation2) {
     }
     if (!.scalarString(segmentation1) || !.scalarString(segmentation2) ||
         !all(c(segmentation1, segmentation2) %in%
-             names(object@segmentations))) {
+            names(object@segmentations))) {
         stop("segmentation selectors must be existing character names",
-             call. = FALSE)
+            call. = FALSE)
     }
     if (identical(segmentation1, segmentation2)) {
         stop("Compared segmentation names must be distinct", call. = FALSE)

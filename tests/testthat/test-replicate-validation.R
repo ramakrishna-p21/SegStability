@@ -1,21 +1,23 @@
 # Assisted-by: OpenAI Codex
-test_that("replicate input selectors fail loudly without convenience coercion", {
-    x <- wp10_set()
-    for (nm in list(character(), "run_a", c("run_a", "run_a"),
+test_that("invalid replicate selectors fail with an error instead of being coerced", {
+    x <- replicateSet()
+    lapply(list(character(), "run_a", c("run_a", "run_a"),
         c("run_a", NA_character_), c("run_a", ""), c("run_a", "absent"),
         1:2, factor(c("run_a", "run_b")), list("run_a", "run_b"),
-        matrix(c("run_a", "run_b")), structure(c("run_a", "run_b"), class = "custom"))) {
+        matrix(c("run_a", "run_b")), structure(c("run_a", "run_b"), class = "custom")), function(nm) {
         expect_error(replicateAgreement(x, nm), "segmentations")
-    }
-    for (object in list(x@segmentations, x@segmentations[[1L]],
-                        compareSegmentations(x, "run_a", "run_b"), NULL)) {
+        NULL
+    })
+    lapply(list(x@segmentations, x@segmentations[[1L]],
+                        compareSegmentations(x, "run_a", "run_b"), NULL), function(object) {
         expect_error(replicateAgreement(object, c("run_a", "run_b")), "SegmentationSet")
-    }
+        NULL
+    })
     expect_error(replicateAgreement(x), "segmentations")
 })
 
 test_that("replicate analysis checks scientific structure universe and assignment integrity", {
-    x <- wp10_set()
+    x <- replicateSet()
     bad <- x
     bad@segmentations$run_a@cell_index[1L] <- 2L
     expect_error(replicateAgreement(bad, c("run_a", "run_b")), "fingerprint")
@@ -40,7 +42,7 @@ test_that("replicate analysis checks scientific structure universe and assignmen
 })
 
 test_that("integrity is checked once per universe and once per selected run", {
-    x <- wp10_set(list(a = c(1L, 1L, 2L, 2L), b = c(1L, 1L, 2L, 2L),
+    x <- replicateSet(list(a = c(1L, 1L, 2L, 2L), b = c(1L, 1L, 2L, 2L),
                       c = c(1L, 1L, 2L, 2L), unused = c(1L, 1L, 2L, 2L)))
     counts <- new.env(parent = emptyenv())
     counts$universe <- counts$assignment <- 0L
@@ -57,13 +59,13 @@ test_that("integrity is checked once per universe and once per selected run", {
     expect_identical(counts$assignment, 3L)
 })
 
-test_that("replicate analysis uses existing indices without invoking derived modules", {
-    x <- wp10_set()
-    stop_dependency <- function(...) stop("Unexpected derived dependency")
-    local_mocked_bindings(stateStability = stop_dependency,
-        supportSensitivity = stop_dependency, anchorTopology = stop_dependency,
-        compareGeometry = stop_dependency, .compareAlignedPartitions = stop_dependency,
-        .matchIds = stop_dependency, .alignMolecules = stop_dependency,
+test_that("replicate analysis reuses stored indices and does not call the other analysis functions", {
+    x <- replicateSet()
+    stopDependency <- function(...) stop("Unexpected derived dependency")
+    local_mocked_bindings(stateStability = stopDependency,
+        supportSensitivity = stopDependency, anchorTopology = stopDependency,
+        compareGeometry = stopDependency, .compareAlignedPartitions = stopDependency,
+        .matchIds = stopDependency, .alignMolecules = stopDependency,
         .package = "SegStability")
     expect_identical(replicateAgreement(x, c("run_a", "run_b"))$pairwise_summary$
         ari_jointly_assigned, 1)

@@ -2,20 +2,20 @@
 #' Validate a shared-universe segmentation set explicitly
 #'
 #' Checks exact identity, feature mapping, full partition binding and
-#'   conservation.
+#' conservation.
 #' Recomputes the shared universe once and each assignment fingerprint once when
 #' enabled. Coordinates are optional; this function checks declaration
-#'   structure,
+#' structure,
 #' without running spatial operations. No comparisons or repairs are performed.
 #' @param object A SegmentationSet.
 #' @param check_integrity Logical scalar. Recompute existing fingerprints;
-#'   FALSE reports integrity as UNKNOWN rather than claiming it was checked.
+#' FALSE reports integrity as UNKNOWN rather than claiming it was checked.
 #' @param strict Logical scalar. Stop only for FAIL/error findings.
 #' @return A DataFrame with character check, status, severity and message
-#'   columns.
-#'   Nested findings follow partition order. UNKNOWN evidence cannot certify a
-#'   gate. Integrity fingerprints do not attest source authenticity or
-#'   provenance.
+#' columns.
+#' Nested findings follow partition order. UNKNOWN evidence cannot certify a
+#' gate. Integrity fingerprints do not attest source authenticity or
+#' provenance.
 #' @examples
 #' m <- S4Vectors::DataFrame(molecule_id = "m1", feature_id = "g1")
 #' p <- SegmentationPartition(m, "s", S4Vectors::DataFrame(cell_id = "c1"),
@@ -24,11 +24,11 @@
 #' validateSegmentationSet(x, strict = TRUE)
 #' @export
 validateSegmentationSet <- function(object, check_integrity = TRUE,
-                                    strict = FALSE) {
+    strict = FALSE) {
     .validationFlag(check_integrity)
     input <- .validationCheck("set.input",
         if (methods::is(object, "SegmentationSet")) TRUE else
-            "Expected a SegmentationSet")
+        "Expected a SegmentationSet")
     if (!.validationOK(input)) {
         return(.validationFinish(input, strict))
     }
@@ -40,7 +40,7 @@ validateSegmentationSet <- function(object, check_integrity = TRUE,
     })
     specimen <- .validationCheck("set.specimen_id",
         if (.scalarString(object@specimen_id)) TRUE else
-            "specimen_id must be one nonmissing nonempty character string")
+        "specimen_id must be one nonmissing nonempty character string")
     out <- list(input, structure, universe, specimen)
     out[[length(out) + 1L]] <- if (check_integrity &&
         .validationOK(universe)) {
@@ -56,7 +56,7 @@ validateSegmentationSet <- function(object, check_integrity = TRUE,
         .validationUnknown("integrity.universe",
             "Recomputation disabled or universe structure failed")
     }
-    for (i in seq_along(object@segmentations)) {
+    partitions <- lapply(seq_along(object@segmentations), function(i) {
         p <- object@segmentations[[i]]
         prefix <- paste0("partition[", i, "].")
         binding <- .validationCheck("universe.binding",
@@ -68,22 +68,17 @@ validateSegmentationSet <- function(object, check_integrity = TRUE,
             row <- report$check == "universe.verification"
             report$status[row] <- "PASS"
             report$message[row] <- paste("Stored binding and length agree with",
-                                         "owning set; see integrity.universe")
+                "owning set; see integrity.universe")
         }
-        out[[length(out) + 1L]] <- .validationPrefix(
+        .validationPrefix(
             .validationBind(list(binding, report)), prefix)
-    }
-    for (field in c("coordinate_info", "metadata")) {
-        value <- if (field == "coordinate_info") {
-            .coordinateListProblems(object@coordinate_info)
-        } else if (methods::is(object@metadata, "SimpleList")) {
-            TRUE
-        } else {
-            "metadata must be a SimpleList"
-        }
-        out[[length(out) + 1L]] <- .validationCheck(
-            paste0("set.", field), value)
-    }
+    })
+    out <- c(out, partitions, list(
+        .validationCheck("set.coordinate_info",
+            .coordinateListProblems(object@coordinate_info)),
+        .validationCheck("set.metadata",
+            if (methods::is(object@metadata, "SimpleList")) TRUE else
+            "metadata must be a SimpleList")))
     out[[length(out) + 1L]] <- .provenanceChecks(object)
     .validationFinish(.validationBind(out), strict)
 }

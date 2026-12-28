@@ -1,20 +1,26 @@
 # Assisted-by: OpenAI Codex
+.plainCharacter <- function(x) {
+    !is.object(x) && is.null(dim(x)) && is.character(x)
+}
+
+.plainInteger <- function(x) {
+    !is.object(x) && is.null(dim(x)) && is.integer(x)
+}
+
 ## Scientific IDs retain their family; keys are only for certified exact paths.
 .idFamily <- function(x, label = "ID") {
-    kind <- as.character(class(x))
-    if (identical(kind, "integer") && typeof(x) == "integer") {
-        return("integer")
-    }
-    if (identical(kind, "character") && typeof(x) == "character") {
-        return("character")
-    }
+    if (.plainInteger(x)) return("integer")
+    if (.plainCharacter(x)) return("character")
+    # Only the exact certified 64-bit classes may dispatch key conversion.
+    kind <- if (is.object(x) && is.null(dim(x))) as.character(class(x))
     if (identical(kind, "LLint") && methods::is(x, "LLint")) {
         return("LLint")
     }
     if (identical(kind, "integer64") && typeof(x) == "double") {
         if (!requireNamespace("bit64", quietly = TRUE)) {
-            stop(label, ": install the optional 'bit64' package to use integer64 IDs",
-                 call. = FALSE)
+            stop(label,
+                ": install the optional 'bit64' package to use integer64 IDs",
+                call. = FALSE)
         }
         return("integer64")
     }
@@ -23,7 +29,8 @@
 
 .idKeys <- function(x) {
     .idFamily(x)
-    ## Both 64-bit decimal conversions were independently audited at Gate D.
+    ## The exact decimal conversions for both 64-bit classes were checked
+    ## independently.
     unname(as.character(x))
 }
 
@@ -46,7 +53,7 @@
     .validateIds(table)
     if (.idFamily(x) != .idFamily(table)) {
         stop("ID families must agree; mixed-family matching is unsupported",
-             call. = FALSE)
+            call. = FALSE)
     }
     base::match(.idKeys(x), .idKeys(table))
 }
@@ -66,19 +73,19 @@
     extra <- is.na(.matchIds(external, universe))
     if (anyNA(permutation) || any(extra)) {
         stop("Assignment universe mismatch: ", sum(is.na(permutation)),
-             " missing, ", sum(extra), " extra molecules", call. = FALSE)
+            " missing, ", sum(extra), " extra molecules", call. = FALSE)
     }
     permutation
 }
 
 .validateFeatures <- function(x, unique = FALSE) {
-    if (!identical(class(x), "character") || typeof(x) != "character") {
+    if (!.plainCharacter(x)) {
         stop("feature_id must be base character; no automatic coercion",
-             call. = FALSE)
+            call. = FALSE)
     }
     if (anyNA(x) || any(!nzchar(x))) {
         stop("feature_id must not contain missing or empty identities",
-             call. = FALSE)
+            call. = FALSE)
     }
     if (unique && anyDuplicated(x)) {
         stop("Duplicate feature_id dictionary entries", call. = FALSE)
@@ -89,7 +96,7 @@
 .checkIndexSize <- function(n) {
     if (n > .Machine$integer.max) {
         stop("Population exceeds the supported integer-index range",
-             call. = FALSE)
+            call. = FALSE)
     }
     invisible(NULL)
 }

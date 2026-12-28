@@ -1,6 +1,6 @@
 # Assisted-by: OpenAI Codex
 .partitionBindingProblems <- function(partition, n, fingerprint, version,
-                                      algorithm) {
+    algorithm) {
     if (!methods::is(partition, "SegmentationPartition")) {
         return("Every segmentation must be a SegmentationPartition")
     }
@@ -64,46 +64,48 @@
 #' @rdname SegmentationSet
 #' @md
 #' @details Construction preserves molecule order and lossless identity using
-#'   the certified ID paths documented in [SegmentationPartition()]. Feature
-#'   IDs are base character; the dictionary follows first occurrence. Partitions
-#'   contain aligned assignment indices and binding fingerprints, without copies
-#'   of molecule IDs or the feature dictionary. Full independent cell censuses,
-#'   including zero-molecule cells, remain unchanged.
+#' the certified ID paths documented in
+#' [SegmentationPartition()].
+#' Feature IDs are base character; the dictionary follows first
+#' occurrence. Partitions contain aligned assignment indices and binding
+#' fingerprints, without copies of molecule IDs or the feature dictionary.
+#' Full independent cell censuses, including zero-molecule cells, remain
+#' unchanged.
 #'
-#'   At least one partition is required. Collection names must be unique,
-#'   nonmissing, nonempty and identical to partition names. Input order is
-#'   preserved. Empty molecule universes and empty cell censuses are supported.
+#' At least one partition is required. Collection names must be unique,
+#' nonmissing, nonempty and identical to partition names. Input order is
+#' preserved. Empty molecule universes and empty cell censuses are supported.
 #'
-#'   The universe is prepared and fingerprinted once. Each partition's stored
-#'   molecule count, universe fingerprint, version and algorithm must match;
-#'   its assignment fingerprint is checked for integrity. Universe order, ID
-#'   family and feature identity/mapping are integrity-significant. Version 1
-#'   SHA-256 fingerprints do not establish provenance or source authenticity.
-#'   Ancillary metadata is outside the identity/assignment digest scope.
+#' The universe is prepared and fingerprinted once. Each partition's stored
+#' molecule count, universe fingerprint, version and algorithm must match;
+#' its assignment fingerprint is checked for integrity. Universe order, ID
+#' family and feature identity/mapping are integrity-significant. Version 1
+#' SHA-256 fingerprints do not establish provenance or source authenticity.
+#' Ancillary metadata is outside the identity/assignment digest scope.
 #'
-#'   S4 validity checks structure and binding metadata without recomputing
-#'   digests. The universe is scientifically immutable; do not modify core
-#'   slots.
-#'   There are no public replacement methods. Ordinary R copy-on-modify applies
-#'   to returned DataFrames and SimpleLists. Reference-valued ancillary metadata
-#'   retains its normal R semantics; the package does not deep-copy
-#'   environments.
+#' S4 validity checks structure and binding metadata without recomputing
+#' digests. The universe is scientifically immutable; do not modify core
+#' slots.
+#' There are no public replacement methods. Ordinary R copy-on-modify applies
+#' to returned DataFrames and SimpleLists. Reference-valued ancillary metadata
+#' retains its normal R semantics; the package does not deep-copy
+#' environments.
 #'
-#'   Coordinate information records declarations only. Construction does not
-#'   certify spatial compatibility or transform coordinates. Unknown provenance
-#'   is retained explicitly. Serialization uses standard R objects; no cross-R
-#'   binary compatibility guarantee is added.
+#' Coordinate information records declarations only. Construction does not
+#' certify spatial compatibility or transform coordinates. Unknown provenance
+#' is retained explicitly. Serialization uses standard R objects; no cross-R
+#' binary compatibility guarantee is added.
 #' @seealso [SegmentationPartition()]
 #' @param molecules A data.frame or DataFrame with unique lossless molecule_id
-#'   and character feature_id, in immutable universe order. Other columns are
-#'   retained.
+#' and character feature_id, in immutable universe order. Other columns are
+#' retained.
 #' @param segmentations A uniquely named base list or S4Vectors SimpleList of
-#'   valid SegmentationPartition objects, with matching names and universe
-#'   binding.
+#' valid SegmentationPartition objects, with matching names and universe
+#' binding.
 #' @param specimen_id Exactly one nonmissing, nonempty character string.
 #' @param coordinate_info S4Vectors SimpleList of coordinate declarations.
 #' @param provenance S4Vectors SimpleList of provenance. Omitted standardized
-#'   concepts receive explicit unknown placeholders, as for partitions.
+#' concepts receive explicit unknown placeholders, as for partitions.
 #' @param metadata S4Vectors SimpleList of ancillary set metadata.
 #' @param x A SegmentationSet.
 #' @param object A SegmentationSet to display or summarize.
@@ -113,30 +115,30 @@
 #' @param ... Additional arguments to summary (unused), or only
 #'   \code{exact = TRUE} for retrieval.
 #' @return SegmentationSet() returns a validated SegmentationSet.
-#'   segmentationNames() returns names in collection order. segmentationInfo()
-#'   returns a DataFrame with name, n_cells, n_molecules and a run_metadata list
-#'   column retaining each partition's complete SimpleList without
-#'   simplification.
-#'   moleculeData() returns a DataFrame with external molecule_id, reconstructed
-#'   feature_id and ancillary columns, without internal indices. featureData()
-#'   returns the feature dictionary DataFrame. provenance() returns set
-#'   provenance.
+#' segmentationNames() returns names in collection order. segmentationInfo()
+#' returns a DataFrame with name, n_cells, n_molecules and a run_metadata list
+#' column retaining each partition's complete SimpleList without
+#' simplification.
+#' moleculeData() returns a DataFrame with external molecule_id, reconstructed
+#' feature_id and ancillary columns, without internal indices. featureData()
+#' returns the feature dictionary DataFrame. provenance() returns set
+#' provenance.
 #'   \code{x[[name]]} returns the existing universe-bound partition after
-#'   integrity checking. Only one exact character name is supported; partial
-#'   or positional selection and replacement are not supported.
-#'   assignmentData(x, segmentation) returns exactly molecule_id, semantic
-#'   status and native typed cell_id in owning-universe order, one row per
-#'   molecule. Unassigned and ambiguous cell IDs are typed missing; candidate
-#'   evidence remains in ambiguityData(). Integrity is checked on read.
-#'   summary() returns a SimpleList with specimen_id, n_molecules, n_features,
-#'   n_segmentations, segmentations (the segmentationInfo() DataFrame), and
-#'   coordinate_info (the exact stored declaration, including unknowns, without
-#'   validation, completion or spatial prerequisites).
-#'   show() displays structural counts and names. Neither method compares cells.
-#'   runMetadata(), cellCensus(), assignmentStatus() and ambiguityData() remain
-#'   partition accessors.
+#' integrity checking. Only one exact character name is supported; partial
+#' or positional selection and replacement are not supported.
+#' assignmentData(x, segmentation) returns exactly molecule_id, semantic
+#' status and native typed cell_id in owning-universe order, one row per
+#' molecule. Unassigned and ambiguous cell IDs are typed missing; candidate
+#' evidence remains in ambiguityData(). Integrity is checked on read.
+#' summary() returns a SimpleList with specimen_id, n_molecules, n_features,
+#' n_segmentations, segmentations (the segmentationInfo() DataFrame), and
+#' coordinate_info (the exact stored declaration, including unknowns, without
+#' validation, completion or spatial prerequisites).
+#' show() displays structural counts and names. Neither method compares cells.
+#' runMetadata(), cellCensus(), assignmentStatus() and ambiguityData() remain
+#' partition accessors.
 #' @slot molecules Immutable molecule DataFrame with internal positional
-#'   indices.
+#' indices.
 #' @slot features First-occurrence feature dictionary DataFrame.
 #' @slot segmentations Named SimpleList of universe-bound partitions.
 #' @slot specimen_id Specimen identity.
@@ -182,12 +184,13 @@ SegmentationSet <- function(molecules, segmentations, specimen_id,
     provenance = S4Vectors::SimpleList(), metadata = S4Vectors::SimpleList()) {
     if (!.scalarString(specimen_id)) {
         stop("specimen_id must be one nonmissing nonempty character string",
-             call. = FALSE)
+            call. = FALSE)
     }
     if (!methods::is(segmentations, "SimpleList")) {
-        if (!identical(class(segmentations), "list")) {
+        if (typeof(segmentations) != "list" || is.object(segmentations) ||
+            !is.null(dim(segmentations))) {
             stop("segmentations must be a named list or SimpleList",
-                 call. = FALSE)
+                call. = FALSE)
         }
         segmentations <- S4Vectors::SimpleList(segmentations)
     }

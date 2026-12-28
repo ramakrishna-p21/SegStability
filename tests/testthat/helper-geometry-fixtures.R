@@ -1,5 +1,5 @@
 # Assisted-by: OpenAI Codex
-wp09_geometry <- function(cmp, left, right) {
+geometryFixture <- function(cmp, left, right) {
     shapes <- list(left, right)
     out <- lapply(1:2, function(i) {
         g <- sf::st_sf(geometry = sf::st_sfc(shapes[[i]]))
@@ -10,10 +10,10 @@ wp09_geometry <- function(cmp, left, right) {
     out
 }
 
-wp09_run <- function(cmp, g) compareGeometry(cmp, g, wp08_info())
+runGeometry <- function(cmp, g) compareGeometry(cmp, g, topologyInfo())
 
 # Independent enumeration of every matching, including unmatched endpoints.
-wp09_oracle <- function(q, s, w) {
+exhaustiveGeometryMatching <- function(q, s, w) {
     candidates <- list(integer())
     for (e in seq_along(w)) {
         additions <- lapply(candidates, function(x) {

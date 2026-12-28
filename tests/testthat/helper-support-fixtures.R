@@ -1,15 +1,5 @@
 # Assisted-by: OpenAI Codex
-wp07_state_fields <- function() {
-    c("resolved_mass", "same_state_mass", "different_state_mass",
-      "unresolved_label_mass", "conditional_stability",
-      "same_state_fraction_of_matched_mass", "total_mass_stability",
-      "endpoint_unavailable_cells", "total_estimable_cells",
-      "total_nonestimable_cells", "conditional_estimable_cells",
-      "conditional_nonestimable_cells", "mean_cell_total_mass_stability",
-      "mean_cell_conditional_stability")
-}
-
-wp07_conservation <- function(out, i, cmp) {
+expectSupportConservation <- function(out, i, cmp) {
     r <- out[i, ]
     expect_identical(r$retained_edges + r$removed_edges, r$original_edges)
     expect_identical(r$retained_mass + r$excluded_matched_mass, r$original_matched_mass)

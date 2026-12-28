@@ -1,27 +1,27 @@
 # Assisted-by: OpenAI Codex
-test_that("production identity paths preserve all Gate D families exactly", {
+test_that("all four ID types keep exact ordering, matching and duplicate detection", {
     kinds <- c("integer", "character", "LLint", "integer64")
-    for (kind in kinds) {
-        if (kind == "integer64" && !requireNamespace("bit64", quietly = TRUE)) {
-            next
-        }
-        f <- id_lab_fixture(kind)
-        expect_id_lab_exact(.validateIds(f$x, "molecule_id"), f$x)
+    if (!requireNamespace("bit64", quietly = TRUE)) kinds <- kinds[1:3]
+    lapply(kinds, function(kind) {
+        f <- idLabFixture(kind)
+        expectIdLabExact(.validateIds(f$x, "molecule_id"), f$x)
         expect_identical(.idOrder(f$x), f$sorted)
         expect_identical(.matchIds(f$x[rev(seq_along(f$x))], f$x),
                          rev(seq_along(f$x)))
         expect_error(.validateIds(f$x[c(1L, 1L)], "cell_id"), "Duplicate")
-        expect_id_lab_exact(S4Vectors::DataFrame(id = f$x)$id, f$x)
-    }
+        expectIdLabExact(S4Vectors::DataFrame(id = f$x)$id, f$x)
+        NULL
+    })
 })
 
-test_that("production ID validation rejects unsupported paths", {
+test_that("ID validation rejects unsafe representations and mixed-family matching", {
     invalid <- list(NULL, 1, TRUE, factor("a"), 1 + 1i, as.raw(1L),
                     NA_integer_, NA_character_, NaN, Inf, "",
                     structure(1L, class = "custom_id"), list(1L, "1"))
-    for (x in invalid) {
+    lapply(invalid, function(x) {
         expect_error(.validateIds(x, "molecule_id"))
-    }
+        NULL
+    })
     expect_error(.matchIds(1L, "1"), "famil")
     expect_error(.matchIds(S4Vectors::as.LLint("1"), 1L), "famil")
     expect_identical(.matchIds(c("001", " 1 "), c("1", "001", " 1 ")),
@@ -38,7 +38,7 @@ test_that("external molecule alignment rejects mismatch and returns exact order"
     expect_error(.alignMolecules(1:3, u), "famil")
 })
 
-test_that("feature IDs have their own character-only opaque contract", {
+test_that("feature IDs must be character strings and are treated as opaque labels", {
     ids <- c("g", " g", "g", "G", "g ", "\u00e9", "e\u0301")
     u <- .prepareUniverse(S4Vectors::DataFrame(
         molecule_id = seq_along(ids), feature_id = ids))
@@ -46,11 +46,12 @@ test_that("feature IDs have their own character-only opaque contract", {
     expect_identical(u$molecules$feature_index, c(1L, 2L, 1L, 3L, 4L, 5L, 6L))
     expect_identical(u$molecules$molecule_id, seq_along(ids))
     expect_false("feature_id" %in% colnames(u$molecules))
-    for (bad in list(1L, 1, TRUE, factor("g"), NA_character_, "",
-                    S4Vectors::as.LLint("1"))) {
+    lapply(list(1L, 1, TRUE, factor("g"), NA_character_, "",
+                    S4Vectors::as.LLint("1")), function(bad) {
         expect_error(.prepareUniverse(S4Vectors::DataFrame(
             molecule_id = 1L, feature_id = bad)), "feature_id")
-    }
+        NULL
+    })
     bad <- u
     bad$features$feature_id[2L] <- bad$features$feature_id[1L]
     expect_error(.validateUniverse(bad), "Duplicate")
@@ -59,7 +60,7 @@ test_that("feature IDs have their own character-only opaque contract", {
     expect_error(.validateUniverse(bad), "feature_index")
 })
 
-test_that("universe validation retains optional columns without ID copies", {
+test_that("universe validation keeps optional columns and makes no extra copies of the IDs", {
     m <- S4Vectors::DataFrame(molecule_id = c("m2", "m1"),
         feature_id = c("g", "g"), x = c(2.5, 1.5), kept = c(TRUE, FALSE))
     u <- .prepareUniverse(m)

@@ -50,11 +50,10 @@ methods::setMethod("runMetadata", "SegmentationPartition",
     function(x) x@run_metadata)
 
 .segmentationSelector <- function(x, segmentation) {
-    if (!identical(class(segmentation), "character") ||
-        !is.null(dim(segmentation)) || !.scalarString(segmentation) ||
+    if (!.scalarString(segmentation) ||
         !segmentation %in% segmentationNames(x)) {
         stop("segmentation must be one exact existing segmentation name",
-             call. = FALSE)
+            call. = FALSE)
     }
     segmentation
 }
@@ -64,7 +63,7 @@ methods::setMethod("runMetadata", "SegmentationPartition",
 methods::setMethod("[[", "SegmentationSet", function(x, i, j, ...) {
     if (missing(i)) {
         stop("segmentation must be one exact existing segmentation name",
-             call. = FALSE)
+            call. = FALSE)
     }
     dots <- list(...)
     if (!missing(j) || (length(dots) &&
@@ -90,20 +89,21 @@ methods::setMethod("assignmentData", "SegmentationSet",
     function(x, segmentation) {
         if (missing(segmentation)) {
             stop("segmentation must be one exact existing segmentation name",
-                 call. = FALSE)
+                call. = FALSE)
         }
         p <- x[[segmentation]]
         ids <- p@cells$cell_id
         # LLint forbids NA subscripts and subset replacement. Append one typed
         # missing sentinel, then extract only nonmissing positional indices.
-        missing_id <- switch(.idFamily(ids), integer = NA_integer_,
-            character = NA_character_, LLint = S4Vectors::as.LLint(NA_character_),
+        missingId <- switch(.idFamily(ids), integer = NA_integer_,
+            character = NA_character_,
+            LLint = S4Vectors::as.LLint(NA_character_),
             integer64 = bit64::as.integer64(NA_character_))
         index <- p@cell_index
         index[is.na(index)] <- length(ids) + 1L
         result <- S4Vectors::DataFrame(molecule_id = x@molecules$molecule_id,
             status = assignmentStatus(p))
-        result$cell_id <- c(ids, missing_id)[index]
+        result$cell_id <- c(ids, missingId)[index]
         result
     })
 
@@ -129,7 +129,7 @@ methods::setMethod("segmentationInfo", "SegmentationSet", function(x) {
     result <- S4Vectors::DataFrame(name = segmentationNames(x),
         n_cells = unname(vapply(p, function(z) nrow(z@cells), integer(1))),
         n_molecules = unname(vapply(p, function(z) length(z@status),
-                                   integer(1))))
+            integer(1))))
     # Direct column assignment avoids DataFrame's argument coercion machinery.
     result$run_metadata <- lapply(p, function(z) z@run_metadata)
     result
@@ -149,9 +149,7 @@ methods::setMethod("moleculeData", "SegmentationSet", function(x) {
         row.names = rownames(m))
     ancillary <- setdiff(colnames(m),
         c("molecule_id", "molecule_index", "feature_index"))
-    for (column in ancillary) {
-        result[[column]] <- m[[column]]
-    }
+    if (length(ancillary)) result[ancillary] <- m[ancillary]
     result
 })
 
@@ -176,7 +174,7 @@ methods::setGeneric("correspondenceEdges",
 #' @rdname SegmentationComparison
 #' @export
 methods::setMethod("correspondenceEdges", "SegmentationComparison",
-                   function(x) x@edges)
+    function(x) x@edges)
 
 #' @rdname SegmentationComparison
 #' @export
@@ -190,7 +188,7 @@ methods::setMethod("cellSummary", "SegmentationComparison",
         if (missing(segmentation) || !.scalarString(segmentation) ||
             !segmentation %in% x@segmentation_names) {
             stop("segmentation must be one compared segmentation name",
-                 call. = FALSE)
+                call. = FALSE)
         }
         if (segmentation == x@segmentation_names[1L]) x@cell_summary_1 else
             x@cell_summary_2
@@ -204,7 +202,7 @@ methods::setGeneric("componentSummary",
 #' @rdname SegmentationComparison
 #' @export
 methods::setMethod("componentSummary", "SegmentationComparison",
-                   function(x) x@components)
+    function(x) x@components)
 
 #' @rdname SegmentationComparison
 #' @export
@@ -214,14 +212,14 @@ methods::setGeneric("assignmentSummary",
 #' @rdname SegmentationComparison
 #' @export
 methods::setMethod("assignmentSummary", "SegmentationComparison",
-                   function(x) x@assignment_summary)
+    function(x) x@assignment_summary)
 
 #' @rdname SegmentationComparison
 #' @export
 methods::setMethod("segmentationNames", "SegmentationComparison",
-                   function(x) x@segmentation_names)
+    function(x) x@segmentation_names)
 
 #' @rdname SegmentationComparison
 #' @export
 methods::setMethod("provenance", "SegmentationComparison",
-                   function(x) x@provenance)
+    function(x) x@provenance)

@@ -4,7 +4,7 @@
 #
 # 1. Obtain the exact public members listed in prepare_ovrlpy_validation.py.
 # 2. Run: python3 prepare_ovrlpy_validation.py INPUT_DIR WORK_DIR
-# 3. Install SegStability 0.99.0, then run:
+# 3. Install SegStability 0.99.1, then run:
 #      Rscript reproduce_ovrlpy_validation.R WORK_DIR
 # Requires the optional bit64 package for original UInt64 transcript IDs.
 # Work files stay outside the package; no Xenium data are bundled.
@@ -14,7 +14,7 @@ if (length(args) != 1L || !dir.exists(args[[1L]])) {
     stop("Usage: Rscript reproduce_ovrlpy_validation.R WORK_DIR",
          call. = FALSE)
 }
-work_dir <- normalizePath(args[[1L]], mustWork = TRUE)
+workDir <- normalizePath(args[[1L]], mustWork = TRUE)
 if (!requireNamespace("bit64", quietly = TRUE)) {
     stop("Install the optional bit64 package for exact Xenium UInt64 IDs",
          call. = FALSE)
@@ -23,13 +23,13 @@ if (!requireNamespace("SegStability", quietly = TRUE)) {
     stop("Install SegStability before running this development-time replay",
          call. = FALSE)
 }
-record_file <- system.file("extdata", "validation",
+recordFile <- system.file("extdata", "validation",
     "ovrlpy_validation_summary.csv", package = "SegStability")
-if (!nzchar(record_file)) {
+if (!nzchar(recordFile)) {
     stop("Installed SegStability lacks the ovrlpy validation record",
          call. = FALSE)
 }
-record <- utils::read.csv(record_file, stringsAsFactors = FALSE,
+record <- utils::read.csv(recordFile, stringsAsFactors = FALSE,
                           colClasses = "character")
 if (anyDuplicated(record$key) || !identical(names(record),
                                              c("key", "value", "evidence"))) {
@@ -46,39 +46,39 @@ check <- function(key, observed) {
     }
 }
 check("segstability_version", as.character(utils::packageVersion("SegStability")))
-manifest_file <- file.path(work_dir, "input_verification.csv")
-if (!file.exists(manifest_file)) {
+manifestFile <- file.path(workDir, "input_verification.csv")
+if (!file.exists(manifestFile)) {
     stop("Missing input_verification.csv; run the Python preparation script first",
          call. = FALSE)
 }
-manifest <- utils::read.csv(manifest_file, stringsAsFactors = FALSE,
+manifest <- utils::read.csv(manifestFile, stringsAsFactors = FALSE,
                             colClasses = "character")
 if (!identical(names(manifest), c("key", "value")) ||
     anyDuplicated(manifest$key)) {
     stop("Invalid preparation manifest", call. = FALSE)
 }
 for (i in seq_len(nrow(manifest))) check(manifest$key[[i]], manifest$value[[i]])
-read_tab <- function(name, classes) {
-    path <- file.path(work_dir, name)
+readTab <- function(name, classes) {
+    path <- file.path(workDir, name)
     if (!file.exists(path)) stop("Missing prepared ROI table: ", path,
                                  call. = FALSE)
     utils::read.delim(path, colClasses = classes, check.names = FALSE,
                       stringsAsFactors = FALSE)
 }
-source <- read_tab("roi_vendor.tsv",
+source <- readTab("roi_vendor.tsv",
     c(molecule_id = "character", feature_id = "character",
       x_location = "numeric", y_location = "numeric", z_location = "numeric",
       qv = "numeric", vendor_cell_id = "integer"))
-baysor <- read_tab("roi_baysor.tsv",
+baysor <- readTab("roi_baysor.tsv",
     c(molecule_id = "character", status = "character", cell_id = "character"))
-source_cells <- read_tab("roi_vendor_cells.tsv",
+sourceCells <- readTab("roi_vendor_cells.tsv",
     c(cell_id = "integer", x_centroid = "numeric", y_centroid = "numeric"))
-baysor_cells <- read_tab("roi_baysor_cells.tsv",
+baysorCells <- readTab("roi_baysor_cells.tsv",
     c(cell_id = "character", x = "numeric", y = "numeric"))
 check("roi_universe_size", nrow(source))
 check("roi_universe_size", nrow(baysor))
-check("vendor_census_cells", nrow(source_cells))
-check("baysor_census_cells", nrow(baysor_cells))
+check("vendor_census_cells", nrow(sourceCells))
+check("baysor_census_cells", nrow(baysorCells))
 if (!identical(source$molecule_id, baysor$molecule_id) ||
     anyDuplicated(source$molecule_id) ||
     any(!baysor$status %in% c("assigned", "unassigned")) ||
@@ -98,23 +98,23 @@ if (!identical(as.character(ids), source$molecule_id)) {
 molecules <- data.frame(molecule_id = ids, feature_id = source$feature_id,
     x_location = source$x_location, y_location = source$y_location,
     z_location = source$z_location, qv = source$qv)
-vendor_cells <- data.frame(cell_id = source_cells$cell_id,
-    x_centroid = source_cells$x_centroid,
-    y_centroid = source_cells$y_centroid)
-baysor_cells <- data.frame(cell_id = baysor_cells$cell_id,
-    x = baysor_cells$x, y = baysor_cells$y)
-vendor_id <- source$vendor_cell_id
-vendor_id[vendor_id == -1L] <- NA_integer_
+vendorCells <- data.frame(cell_id = sourceCells$cell_id,
+    x_centroid = sourceCells$x_centroid,
+    y_centroid = sourceCells$y_centroid)
+baysorCells <- data.frame(cell_id = baysorCells$cell_id,
+    x = baysorCells$x, y = baysorCells$y)
+vendorId <- source$vendor_cell_id
+vendorId[vendorId == -1L] <- NA_integer_
 vendor <- SegStability::SegmentationPartition(molecules, "vendor",
-    vendor_cells, ids, ifelse(is.na(vendor_id), "unassigned", "assigned"),
-    vendor_id, run_metadata = S4Vectors::SimpleList(
+    vendorCells, ids, ifelse(is.na(vendorId), "unassigned", "assigned"),
+    vendorId, run_metadata = S4Vectors::SimpleList(
         software = "Xenium", version = "1.0.2"))
-baysor_partition <- SegStability::SegmentationPartition(molecules, "baysor",
-    baysor_cells, bit64::as.integer64(baysor$molecule_id), baysor$status,
+baysorPartition <- SegStability::SegmentationPartition(molecules, "baysor",
+    baysorCells, bit64::as.integer64(baysor$molecule_id), baysor$status,
     baysor$cell_id, run_metadata = S4Vectors::SimpleList(
         software = "Baysor", version = "0.7.1", run_id = expected[["baysor_run_id"]]))
 set <- SegStability::SegmentationSet(molecules,
-    list(vendor = vendor, baysor = baysor_partition),
+    list(vendor = vendor, baysor = baysorPartition),
     specimen_id = paste0(expected[["experiment"]], ":replicate1:tile9x9"))
 if (!isTRUE(methods::validObject(set, test = TRUE))) {
     stop("Constructed SegmentationSet is invalid", call. = FALSE)
@@ -147,14 +147,13 @@ check("baysor_unique_dominance_cells", sum(right$dominance_count == 1L))
 check("baysor_tied_dominance_cells", sum(right$dominance_count > 1L))
 check("reciprocal_dominant_edges",
       sum(S4Vectors::mcols(edge)$reciprocal_dominant))
-for (a in c("assigned", "unassigned", "ambiguous")) {
-    for (b in c("assigned", "unassigned", "ambiguous")) {
-        key <- paste("status", a, b, sep = "_")
-        if (key %in% names(expected)) {
-            row <- status$status_1 == a & status$status_2 == b
-            check(key, status$n_molecules[row])
-        }
-    }
+states <- c("assigned", "unassigned", "ambiguous")
+first <- rep(states, each = length(states))
+second <- rep(states, times = length(states))
+keys <- paste("status", first, second, sep = "_")
+for (i in which(keys %in% names(expected))) {
+    row <- status$status_1 == first[i] & status$status_2 == second[i]
+    check(keys[i], status$n_molecules[row])
 }
 thresholds <- c(0, 0.01, 0.025, 0.05, 0.1, 0.2)
 labels <- c("0", "0.01", "0.025", "0.05", "0.1", "0.2")

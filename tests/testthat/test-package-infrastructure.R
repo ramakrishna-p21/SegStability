@@ -1,4 +1,4 @@
-test_that("the namespace exposes exactly the WP11 public boundary", {
+test_that("The namespace exports exactly the documented public API", {
     expect_true(isNamespaceLoaded("SegStability"))
     exports <- getNamespaceExports("SegStability")
     public <- exports[!startsWith(exports, ".__")]
@@ -13,16 +13,16 @@ test_that("the namespace exposes exactly the WP11 public boundary", {
         "compareGeometry", "replicateAgreement", "fromMoleculeExperiment",
         "geometryFromSpatialFeatureExperiment")))
     expect_identical(
-        as.character(utils::packageVersion("SegStability")), "0.99.0"
+        as.character(utils::packageVersion("SegStability")), "0.99.1"
     )
 })
 
-test_that("the S4 show generic is explicitly imported for minimal namespace load", {
+test_that("the package loads with a minimal namespace because show() is imported explicitly", {
     imports <- getNamespaceImports("SegStability")
     expect_true("show" %in% names(imports$methods))
 })
 
-test_that("exact partition retrieval is registered without replacement", {
+test_that("set[[name]] is registered for exact retrieval and cannot be used to replace a partition", {
     method <- methods::getMethod("[[", "SegmentationSet")
     expect_identical(names(formals(method)), c("x", "i", "j", "..."))
     expect_false(methods::existsMethod("[[<-", "SegmentationSet"))

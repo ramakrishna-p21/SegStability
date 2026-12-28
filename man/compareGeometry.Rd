@@ -20,15 +20,15 @@ coordinates are ineligible for these planar measurements.}
 }
 \value{
 A SimpleList with pairs and matching DataFrames, named full-census
-  cells SimpleList, original edges Hits with derived annotations, unchanged
-  components, summary SimpleList, validation reports and coordinate_info.
-  Pairs contain pair_index, cell_index_1/2, typed cell_id_1/2, original
-  component_id_1/2, nullable edge_index, molecule_edge, positive_overlap,
-  geometry_matched, geometry_status/reason and the eight metric fields below.
-  Matching contains the selected pair rows. Cells add geometry_present,
-  geometry_status/reason, geometry_eligible, area and geometry_matched.
-  Edges add pair_index, geometry status/reason, overlap/matching flags and
-  metrics, preserving every original field and graph relation.
+cells SimpleList, original edges Hits with derived annotations, unchanged
+components, summary SimpleList, validation reports and coordinate_info.
+Pairs contain pair_index, cell_index_1/2, typed cell_id_1/2, original
+component_id_1/2, nullable edge_index, molecule_edge, positive_overlap,
+geometry_matched, geometry_status/reason and the eight metric fields below.
+Matching contains the selected pair rows. Cells add geometry_present,
+geometry_status/reason, geometry_eligible, area and geometry_matched.
+Edges add pair_index, geometry status/reason, overlap/matching flags and
+metrics, preserving every original field and graph relation.
 }
 \description{
 Compare supplied polygons across the full molecule correspondence and all
@@ -79,7 +79,7 @@ if (requireNamespace("sf", quietly = TRUE)) {
     ring <- rbind(c(0, 0), c(1, 0), c(1, 1), c(0, 1), c(0, 0))
     shape <- sf::st_sfc(sf::st_polygon(list(ring)))
     g <- list(first = sf::st_sf(cell_id = "x", geometry = shape),
-              second = sf::st_sf(cell_id = "a", geometry = shape))
+        second = sf::st_sf(cell_id = "a", geometry = shape))
     info <- S4Vectors::SimpleList(units = "micrometres", origin = c(0, 0),
         axis_directions = c("right", "up"),
         transforms = S4Vectors::SimpleList(), registration = "common XY",

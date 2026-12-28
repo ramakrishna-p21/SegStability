@@ -87,23 +87,25 @@ metadata does not certify source authenticity or independently reverified
 source integrity. These results are descriptive, not accuracy rankings.
 }
 \examples{
-m <- S4Vectors::DataFrame(molecule_id = c("m1", "m2"),
-                         feature_id = c("g", "g"))
-p <- SegmentationPartition(m, "left",
-    S4Vectors::DataFrame(cell_id = "x"), m$molecule_id,
-    c("assigned", "assigned"), c("x", "x"))
-q <- SegmentationPartition(m, "right",
-    S4Vectors::DataFrame(cell_id = c("a", "b")), m$molecule_id,
-    c("assigned", "assigned"), c("a", "b"))
-cmp <- compareSegmentations(
-    SegmentationSet(m, list(left = p, right = q), "specimen"),
-    "left", "right")
-result <- supportSensitivity(cmp, thresholds = c(0, .5, 1))
+data("segmentationExample", package = "SegStability")
+d <- segmentationExample
+a <- d$assignments
+first <- SegmentationPartition(d$molecules, "first", d$cells$first,
+    a$first$molecule_id, a$first$status, a$first$cell_id,
+    ambiguity = d$ambiguity$first)
+second <- SegmentationPartition(d$molecules, "second", d$cells$second,
+    a$second$molecule_id, a$second$status, a$second$cell_id)
+ss <- SegmentationSet(d$molecules, list(first = first, second = second),
+    specimen_id = "synthetic-example")
+cmp <- compareSegmentations(ss, "first", "second")
+result <- supportSensitivity(cmp, thresholds = c(0, 0.5, 0.75, 0.8, 1),
+    states = d$states)
 result[, c("direction", "threshold", "retained_mass")]
-result$cells[[1]]$left
-result$components[[1]]
+result$cells[[2]]$first
+result$components[[2]]
 S4Vectors::metadata(result)$validation
 }
 \seealso{
-compareSegmentations(), stateStability(), componentSummary()
+compareSegmentations(), stateStability(), componentSummary(),
+[segStabilityGlossary]
 }

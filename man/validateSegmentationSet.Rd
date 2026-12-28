@@ -16,17 +16,17 @@ FALSE reports integrity as UNKNOWN rather than claiming it was checked.}
 }
 \value{
 A DataFrame with character check, status, severity and message
-  columns.
-  Nested findings follow partition order. UNKNOWN evidence cannot certify a
-  gate. Integrity fingerprints do not attest source authenticity or
-  provenance.
+columns.
+Nested findings follow partition order. UNKNOWN evidence cannot certify a
+gate. Integrity fingerprints do not attest source authenticity or
+provenance.
 }
 \description{
 Checks exact identity, feature mapping, full partition binding and
-  conservation.
+conservation.
 Recomputes the shared universe once and each assignment fingerprint once when
 enabled. Coordinates are optional; this function checks declaration
-  structure,
+structure,
 without running spatial operations. No comparisons or repairs are performed.
 }
 \examples{

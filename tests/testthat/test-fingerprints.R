@@ -9,11 +9,12 @@ test_that("universe fingerprints are deterministic, typed and order-sensitive", 
     expect_identical(a$fingerprint_algorithm, "sha256")
     expect_match(a$fingerprint_value, "^[0-9a-f]{64}$")
     expect_identical(a$fingerprint_value, make(c("a", "b"))$fingerprint_value)
-    for (b in list(make(c("b", "a")), make(c("a", "c")),
+    lapply(list(make(c("b", "a")), make(c("a", "c")),
                    make(c("a", "b"), c("g", "h")),
-                   make(c("a", "b"), c("h", "g")))) {
+                   make(c("a", "b"), c("h", "g"))), function(b) {
         expect_false(identical(a$fingerprint_value, b$fingerprint_value))
-    }
+        NULL
+    })
     expect_false(identical(make(1:2)$fingerprint_value,
                            make(c("1", "2"))$fingerprint_value))
     expect_false(identical(make(c("a|b", "c"))$fingerprint_value,
@@ -37,21 +38,21 @@ test_that("canonical empty fields and missing values remain unambiguous", {
     expect_false(identical(.frameValues(c("a", "b")), .frameValues("ab")))
 })
 
-test_that("64-bit universe fingerprints never use ordinary numeric conversion", {
-    local_traces <- function() {
+test_that("64-bit ID fingerprints never pass through ordinary numbers", {
+    localTraces <- function() {
         trace(".from_LLint_to_numeric", where = asNamespace("S4Vectors"),
               tracer = quote(stop("unsafe double conversion")), print = FALSE)
         function() untrace(".from_LLint_to_numeric",
                            where = asNamespace("S4Vectors"))
     }
-    cleanup <- local_traces()
+    cleanup <- localTraces()
     on.exit(cleanup())
-    ids <- S4Vectors::as.LLint(id_lab_large_values())
+    ids <- S4Vectors::as.LLint(idLabLargeValues())
     a <- .prepareUniverse(S4Vectors::DataFrame(
         molecule_id = ids, feature_id = rep("g", length(ids))))
     expect_silent(.validateUniverse(a))
     expect_identical(.alignMolecules(ids[9:1], ids), 9:1)
-    expect_identical(.idOrder(ids), id_lab_fixture("LLint")$sorted)
+    expect_identical(.idOrder(ids), idLabFixture("LLint")$sorted)
     p <- SegmentationPartition(S4Vectors::DataFrame(
         molecule_id = ids, feature_id = rep("g", length(ids))), "LLint",
         S4Vectors::DataFrame(cell_id = ids), ids[9:1],
@@ -62,12 +63,12 @@ test_that("64-bit universe fingerprints never use ordinary numeric conversion", 
               tracer = quote(stop("unsafe double conversion")), print = FALSE)
         on.exit(untrace("as.double.integer64", where = asNamespace("bit64")),
                 add = TRUE)
-        ids <- bit64::as.integer64(id_lab_large_values())
+        ids <- bit64::as.integer64(idLabLargeValues())
         b <- .prepareUniverse(S4Vectors::DataFrame(
             molecule_id = ids, feature_id = rep("g", length(ids))))
         expect_silent(.validateUniverse(b))
         expect_identical(.alignMolecules(ids[9:1], ids), 9:1)
-        expect_identical(.idOrder(ids), id_lab_fixture("integer64")$sorted)
+        expect_identical(.idOrder(ids), idLabFixture("integer64")$sorted)
         expect_false(identical(a$fingerprint_value, b$fingerprint_value))
         p <- SegmentationPartition(S4Vectors::DataFrame(
             molecule_id = ids, feature_id = rep("g", length(ids))), "integer64",
@@ -90,10 +91,11 @@ test_that("assignment fingerprint binds universe, census, status and ambiguity",
     modified$evidence$candidate_count <- 2L
     changed <- cells
     changed$cell_id[2L] <- "different-unused"
-    for (b in list(fp(u = "other"), fp(c = changed), fp(e = modified),
-                   fp(s = c(1L, 2L)), fp(i = c(2L, NA_integer_)))) {
+    lapply(list(fp(u = "other"), fp(c = changed), fp(e = modified),
+                   fp(s = c(1L, 2L)), fp(i = c(2L, NA_integer_))), function(b) {
         expect_false(identical(original$fingerprint_value, b$fingerprint_value))
-    }
+        NULL
+    })
     expect_identical(original$fingerprint_version, "1")
     expect_identical(original$fingerprint_algorithm, "sha256")
 })

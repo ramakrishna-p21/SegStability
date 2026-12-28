@@ -1,7 +1,7 @@
 # Assisted-by: OpenAI Codex
-test_that("comparison scientific tables require unambiguous column names", {
-    cmp <- wp04_compare()
-    states <- wp06_states(cmp, c("s", "t"), c("s", "t"))
+test_that("comparison tables require unambiguous column names", {
+    cmp <- comparisonFixture()
+    states <- stateMappings(cmp, c("s", "t"), c("s", "t"))
     bad <- cmp
     duplicate <- bad@cell_summary_1
     duplicate[["extra"]] <- duplicate$cell_id
@@ -17,8 +17,8 @@ test_that("comparison scientific tables require unambiguous column names", {
 })
 
 test_that("complete tied graphs retain all edges and original dominance", {
-    cmp <- wp04_compare(matrix(1L, 2, 2))
-    states <- wp06_states(cmp, c("s", "t"), c("s", "t"))
+    cmp <- comparisonFixture(matrix(1L, 2, 2))
+    states <- stateMappings(cmp, c("s", "t"), c("s", "t"))
     r <- stateStability(cmp, states)
     expect_identical(length(r$edges), 4L)
     expect_identical(r$cells$left$dominance_count, c(2L, 2L))
@@ -27,29 +27,30 @@ test_that("complete tied graphs retain all edges and original dominance", {
     expect_identical(r$global$same_state_mass, 2)
     expect_identical(r$cells$left$total_mass_stability, c(.5, .5))
     expect_identical(r$components$matched_mass, 4)
-    wp06_conservation(r)
+    expectStateConservation(r)
 })
 
-test_that("opaque spellings and invalid vector names are never repaired", {
+test_that("unusual ID spellings and invalid vector names are never repaired", {
     ids <- c("9223372036854775809", "9223372036854775810")
-    cmp <- wp04_compare(ids1 = ids)
+    cmp <- comparisonFixture(ids1 = ids)
     states <- list(left = stats::setNames(c(" S ", "s"), ids),
                    right = c(a1 = "S", a2 = "s"))
     r <- stateStability(cmp, states)
     expect_identical(r$cells$left$cell_id, ids)
     expect_identical(r$global$same_state_mass, 2)
     expect_identical(r$global$different_state_mass, 3)
-    for (keys in list(rep(ids[1], 2), c(ids[1], ""), c(ids[1], NA_character_),
-                      c(ids[1], "unknown"), NULL)) {
+    lapply(list(rep(ids[1], 2), c(ids[1], ""), c(ids[1], NA_character_),
+                      c(ids[1], "unknown"), NULL), function(keys) {
         bad <- states
         bad$left <- stats::setNames(c("s", "t"), keys)
         expect_error(stateStability(cmp, bad))
-    }
+        NULL
+    })
 })
 
-test_that("state validation and source limitations survive serialization", {
-    cmp <- wp04_compare(matrix(c(3L, 2L), 1))
-    states <- wp06_states(cmp, factor("s", levels = c("unused", "s")), c(1L, 2L))
+test_that("state validation results and source limitations survive saving and reloading", {
+    cmp <- comparisonFixture(matrix(c(3L, 2L), 1))
+    states <- stateMappings(cmp, factor("s", levels = c("unused", "s")), c(1L, 2L))
     r <- stateStability(cmp, states)
     expect_identical(S4Vectors::mcols(r$edges)$state_1,
                      rep(states$left$state, 2))
@@ -64,11 +65,11 @@ test_that("state validation and source limitations survive serialization", {
 })
 
 test_that("a factor NA label is unresolved even when its integer code exists", {
-    cmp <- wp04_compare()
+    cmp <- comparisonFixture()
     value <- factor(c(NA, "s"), exclude = NULL)
     # R's is.na.factor sees codes; categorical availability must see labels.
     expect_false(anyNA(value))
-    r <- stateStability(cmp, wp06_states(cmp, value, value))
+    r <- stateStability(cmp, stateMappings(cmp, value, value))
     expect_identical(r$cells$left$state, value)
     expect_identical(S4Vectors::mcols(r$edges)$state_1, value)
     expect_identical(r$global$resolved_mass, 2)
@@ -76,5 +77,5 @@ test_that("a factor NA label is unresolved even when its integer code exists", {
     expect_identical(r$global$different_state_mass, 0)
     expect_identical(r$directional$endpoint_unavailable_cells, c(1L, 1L))
     expect_identical(S4Vectors::mcols(r$edges)$same_state, c(NA, TRUE))
-    wp06_conservation(r)
+    expectStateConservation(r)
 })

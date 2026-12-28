@@ -1,30 +1,39 @@
 # Assisted-by: OpenAI Codex
-test_that("all five categorical endpoint cases are distinct", {
+test_that("Five endpoint label combinations distinguish agreement, disagreement and missingness", {
     labels <- list(c("s", "s"), c("s", "t"), c("s", NA_character_),
                    c(NA_character_, "s"), rep(NA_character_, 2))
     expected <- list(c(7, 7, 0, 0), c(7, 0, 7, 0), c(0, 0, 0, 7),
                      c(0, 0, 0, 7), c(0, 0, 0, 7))
-    for (i in seq_along(labels)) {
-        r <- wp06_result(matrix(7L), labels[[i]][1], labels[[i]][2])
+    cmp <- comparisonFixture(matrix(7L))
+    before <- serialize(cmp, NULL)
+    Map(function(label, target, i) {
+        states <- stateMappings(cmp, label[1], label[2])
+        r <- stateStability(cmp, states)
+        expect_identical(serialize(cmp, NULL), before)
         fields <- c("resolved_mass", "same_state_mass", "different_state_mass",
                     "unresolved_label_mass")
         expect_identical(unlist(as.list(r$global[, fields]), use.names = FALSE),
-                         expected[[i]])
+                         target)
         e <- S4Vectors::mcols(r$edges)
         expect_identical(e$resolved, i <= 2L)
         expect_identical(e$same_state, if (i <= 2L) i == 1L else NA)
-        wp06_conservation(r)
-    }
+        expectStateConservation(r)
+        NULL
+    }, labels, expected, seq_along(labels))
 })
 
 test_that("splits merges and many-to-many retain mixed numeric evidence", {
-    for (transpose in c(FALSE, TRUE)) {
+    lapply(c(FALSE, TRUE), function(transpose) {
         m <- matrix(c(6L, 4L), 1)
         if (transpose) m <- t(m)
-        for (other in list(c("s", "s"), c("s", "t"),
-                           c("s", NA_character_), rep(NA_character_, 2))) {
-            r <- if (transpose) wp06_result(m, other, "s") else
-                wp06_result(m, "s", other)
+        cmp <- comparisonFixture(m)
+        before <- serialize(cmp, NULL)
+        lapply(list(c("s", "s"), c("s", "t"),
+                           c("s", NA_character_), rep(NA_character_, 2)), function(other) {
+            states <- if (transpose) stateMappings(cmp, other, "s") else
+                stateMappings(cmp, "s", other)
+            r <- stateStability(cmp, states)
+            expect_identical(serialize(cmp, NULL), before)
             expect_identical(r$global$same_state_mass,
                              if (all(is.na(other))) 0 else
                                  if (identical(other, c("s", "s"))) 10 else 6)
@@ -32,39 +41,41 @@ test_that("splits merges and many-to-many retain mixed numeric evidence", {
                              if (transpose) "merge" else "split")
             expect_identical(r$components$assigned_mass_1,
                              r$global$assigned_mass_1)
-            wp06_conservation(r)
-        }
-    }
-    r <- wp06_result(matrix(c(5L, 2L, 3L, 4L), 2), c("s", "t"), c("s", "t"))
+            expectStateConservation(r)
+            NULL
+        })
+        NULL
+    })
+    r <- stateResult(matrix(c(5L, 2L, 3L, 4L), 2), c("s", "t"), c("s", "t"))
     expect_identical(r$global$same_state_mass, 9)
     expect_identical(r$global$different_state_mass, 5)
     expect_identical(r$components$component_class, "many_to_many")
-    wp06_conservation(r)
+    expectStateConservation(r)
 })
 
 test_that("zero denominators and disconnected census cells stay visible", {
-    r <- wp06_result(matrix(c(3L, 0L, 0L, 0L), 2), c("s", "unused"),
+    r <- stateResult(matrix(c(3L, 0L, 0L, 0L), 2), c("s", "unused"),
                      c("s", NA_character_))
     expect_identical(r$cells$left$matched_mass, c(3, 0))
     expect_identical(r$cells$left$total_mass_stability, c(1, NA_real_))
     expect_identical(r$components$matched_mass, c(3, 0, 0))
     expect_identical(r$directional$total_estimable_cells, c(1L, 1L))
     expect_identical(r$directional$mean_cell_conditional_stability, c(1, 1))
-    wp06_conservation(r)
-    r <- wp06_result(matrix(integer(), 0, 0), character(), character())
+    expectStateConservation(r)
+    r <- stateResult(matrix(integer(), 0, 0), character(), character())
     expect_identical(nrow(r$cells$left), 0L)
     expect_identical(nrow(r$components), 0L)
     expect_identical(length(r$edges), 0L)
     expect_true(is.na(r$global$conditional_stability))
     expect_true(all(is.na(r$directional$mean_cell_total_mass_stability)))
-    wp06_conservation(r)
+    expectStateConservation(r)
 })
 
 test_that("supplied state types survive internal text comparison", {
-    cmp <- wp04_compare(diag(c(3L, 2L, 1L)))
+    cmp <- comparisonFixture(diag(c(3L, 2L, 1L)))
     l <- factor(c("1", "01", NA), levels = c("unused", "01", "1"), ordered = TRUE)
     rr <- c(1L, 1L, NA_integer_)
-    states <- wp06_states(cmp, l, rr)
+    states <- stateMappings(cmp, l, rr)
     r <- stateStability(cmp, states)
     expect_identical(r$cells$left$state, l)
     expect_identical(r$cells$right$state, rr)
@@ -74,11 +85,11 @@ test_that("supplied state types survive internal text comparison", {
     expect_identical(r$global$different_state_mass, 2)
     expect_identical(r$global$unresolved_label_mass, 1)
     text <- c("1", "01", NA_character_)
-    r <- stateStability(cmp, wp06_states(cmp, text, rr))
+    r <- stateStability(cmp, stateMappings(cmp, text, rr))
     expect_identical(r$cells$left$state, text)
     expect_identical(S4Vectors::mcols(r$edges)$state_1, text)
     # Different factor codes for the same labels must not alter equality.
-    r <- stateStability(cmp, wp06_states(cmp, l,
+    r <- stateStability(cmp, stateMappings(cmp, l,
         factor(c("1", "01", NA), levels = c("1", "01"))))
     expect_identical(r$global$same_state_mass, 5)
 })
@@ -89,18 +100,18 @@ test_that("ambiguity union counts each molecule once", {
     s2 <- rep(statuses, 3L)
     extra <- list(i = ifelse(s1 == "assigned", 1L, NA_integer_),
                   j = ifelse(s2 == "assigned", 1L, NA_integer_), s1 = s1, s2 = s2)
-    r <- wp06_result(matrix(2L), "s", "s", extra = extra)
+    r <- stateResult(matrix(2L), "s", "s", extra = extra)
     expect_identical(r$global$ambiguous_mass_1, 3)
     expect_identical(r$global$ambiguous_mass_2, 3)
     expect_identical(r$global$ambiguous_mass_union, 5)
     expect_identical(r$global$unmatched_mass_1, 2)
     expect_identical(r$global$assigned_mass_1, 5)
-    wp06_conservation(r)
+    expectStateConservation(r)
 })
 
-test_that("unavailable source evidence is UNKNOWN and nonblocking", {
-    cmp <- wp04_compare()
-    states <- wp06_states(cmp, c("s", "t"), c("s", "t"))
+test_that("unavailable source evidence is reported as UNKNOWN and does not block the analysis", {
+    cmp <- comparisonFixture()
+    states <- stateMappings(cmp, c("s", "t"), c("s", "t"))
     r <- stateStability(cmp, states)
     report <- r$validation
     unavailable <- c("source.fingerprint_recomputation", "source.census_completeness",
@@ -112,7 +123,7 @@ test_that("unavailable source evidence is UNKNOWN and nonblocking", {
     bad <- cmp
     bad@cell_summary_1$assigned_mass[1] <- 1
     expect_error(stateStability(bad, states), "prerequisite|Validation")
-    # WP05 warning capture yields UNKNOWN, which must close a required gate.
+    # A captured warning yields UNKNOWN, which must close a required gate.
     dominance <- SegStability:::.directionalDominance
     testthat::local_mocked_bindings(.directionalDominance = function(...) {
         warning("unavailable prerequisite")
@@ -122,8 +133,8 @@ test_that("unavailable source evidence is UNKNOWN and nonblocking", {
 })
 
 test_that("required state alignment warnings also block analysis", {
-    cmp <- wp04_compare()
-    states <- wp06_states(cmp, c("s", "t"), c("s", "t"))
+    cmp <- comparisonFixture()
+    states <- stateMappings(cmp, c("s", "t"), c("s", "t"))
     align <- SegStability:::.stateAlign
     testthat::local_mocked_bindings(.stateAlign = function(...) {
         warning("alignment evidence unavailable")
@@ -132,13 +143,14 @@ test_that("required state alignment warnings also block analysis", {
     expect_error(stateStability(cmp, states), "UNKNOWN.*alignment|alignment.*UNKNOWN")
 })
 
-test_that("complete dominance and component evidence cannot be bypassed", {
-    cmp <- wp04_compare()
-    states <- wp06_states(cmp, c("s", "t"), c("s", "t"))
+test_that("State analysis rejects incomplete dominance and component evidence", {
+    cmp <- comparisonFixture()
+    states <- stateMappings(cmp, c("s", "t"), c("s", "t"))
     bad <- cmp
     e <- S4Vectors::mcols(bad@edges)
-    for (field in c("dominant_1", "dominant_2", "unique_dominant_1",
-                    "unique_dominant_2", "reciprocal_dominant")) e[[field]][] <- FALSE
+    flags <- c("dominant_1", "dominant_2", "unique_dominant_1",
+               "unique_dominant_2", "reciprocal_dominant")
+    e[flags] <- rep(list(rep(FALSE, nrow(e))), length(flags))
     S4Vectors::mcols(bad@edges) <- e
     bad@cell_summary_1$dominance_count[] <- 0L
     bad@cell_summary_2$dominance_count[] <- 0L
@@ -153,41 +165,41 @@ test_that("complete dominance and component evidence cannot be bypassed", {
     expect_error(stateStability(bad, states), "connected components")
 })
 
-test_that("equal-cell and mass-weighted estimands use explicit populations", {
-    r <- wp06_result(diag(c(7L, 1L)), c("s", "t"), c("s", "s"))
+test_that("equal-cell and mass-weighted summaries each use an explicit set of cells", {
+    r <- stateResult(diag(c(7L, 1L)), c("s", "t"), c("s", "s"))
     expect_identical(r$directional$total_mass_stability, c(7 / 8, 7 / 8))
     expect_identical(r$directional$conditional_stability, c(7 / 8, 7 / 8))
     expect_identical(r$directional$mean_cell_total_mass_stability, c(.5, .5))
     expect_identical(r$directional$mean_cell_conditional_stability, c(.5, .5))
-    r <- wp06_result(diag(c(7L, 1L)), c("s", NA_character_), c("s", "s"))
+    r <- stateResult(diag(c(7L, 1L)), c("s", NA_character_), c("s", "s"))
     expect_identical(r$directional$mean_cell_total_mass_stability, c(.5, .5))
     expect_identical(r$directional$mean_cell_conditional_stability, c(1, 1))
     expect_identical(r$directional$conditional_estimable_cells, c(1L, 1L))
     expect_identical(r$directional$endpoint_unavailable_cells, c(1L, 0L))
 })
 
-test_that("cell and category permutations preserve scientific evidence", {
+test_that("reordering cells or categories leaves the results unchanged", {
     m <- matrix(c(5L, 2L, 3L, 4L), 2)
-    r <- wp06_result(m, c("s", "t"), c("s", "t"))
-    renamed <- wp06_result(m, c("zebra", "alpha"), c("zebra", "alpha"),
+    r <- stateResult(m, c("s", "t"), c("s", "t"))
+    renamed <- stateResult(m, c("zebra", "alpha"), c("zebra", "alpha"),
                            ids1 = c("new1", "new2"), ids2 = c("other1", "other2"))
-    permuted <- wp06_result(m[2:1, 2:1], c("t", "s"), c("t", "s"),
+    permuted <- stateResult(m[2:1, 2:1], c("t", "s"), c("t", "s"),
                             ids1 = c("x2", "x1"), ids2 = c("a2", "a1"))
     expect_identical(r$global, renamed$global)
     expect_identical(r$global, permuted$global)
     fields <- setdiff(colnames(r$cells$left), c("cell_id", "state"))
     expect_identical(r$cells$left[, fields], permuted$cells$left[2:1, fields])
-    cmp <- wp04_compare()
+    cmp <- comparisonFixture()
     r <- stateStability(cmp, list(left = c(x1 = "", x2 = "NA"),
                                  right = c(a1 = "", a2 = NA_character_)))
     expect_identical(r$global$same_state_mass, 3)
     expect_identical(r$global$unresolved_label_mass, 2)
 })
 
-test_that("one empty census retains assigned unmatched cells on the other side", {
+test_that("when one census is empty, the other side's assigned but unmatched cells are kept", {
     extra <- list(i = c(1L, 1L), j = rep(NA_integer_, 2),
                   s1 = rep("assigned", 2), s2 = rep("unassigned", 2))
-    r <- wp06_result(matrix(integer(), 2, 0), c("s", NA_character_), character(),
+    r <- stateResult(matrix(integer(), 2, 0), c("s", NA_character_), character(),
                      extra = extra)
     expect_identical(r$global$unmatched_mass_1, 2)
     expect_identical(r$global$assigned_mass_2, 0)
@@ -195,55 +207,60 @@ test_that("one empty census retains assigned unmatched cells on the other side",
     expect_identical(r$components$assigned_mass_2, c(0, 0))
     expect_true(all(is.na(r$components$conditional_stability)))
     expect_identical(r$cells$left$total_mass_stability, c(0, NA_real_))
-    wp06_conservation(r)
+    expectStateConservation(r)
 })
 
 test_that("state mappings reject malformed identities shapes and values", {
-    cmp <- wp04_compare()
-    valid <- wp06_states(cmp, c("s", "t"), c("s", "t"))
+    cmp <- comparisonFixture()
+    valid <- stateMappings(cmp, c("s", "t"), c("s", "t"))
     expect_error(stateStability(list(), valid), "SegmentationComparison|prerequisite")
-    for (bad in list(NULL, unname(valid), valid[1], c(valid, list(extra = valid[[1]])),
-                     stats::setNames(valid, c("left", "left")))) {
+    expect_error(stateStability(cmp, S4Vectors::SimpleList(valid)), "named list")
+    lapply(list(NULL, unname(valid), valid[1], c(valid, list(extra = valid[[1]])),
+                     stats::setNames(valid, c("left", "left"))), function(bad) {
         expect_error(stateStability(cmp, bad))
-    }
+        NULL
+    })
     badtables <- list(valid$left[1, ], valid$left[c(1, 1), ],
         S4Vectors::DataFrame(cell_id = c("x1", "unknown"), state = c("s", "t")),
         S4Vectors::DataFrame(cell_id = c("x1", NA_character_), state = c("s", "t")),
         S4Vectors::DataFrame(cell_id = c("x1", ""), state = c("s", "t")),
         S4Vectors::DataFrame(cell_id = 1:2, state = c("s", "t")),
         S4Vectors::DataFrame(cell_id = c("x1", "x2"), wrong = c("s", "t")))
-    for (table in badtables) {
+    lapply(badtables, function(table) {
         bad <- valid
         bad$left <- table
         expect_error(stateStability(cmp, bad))
-    }
-    for (value in list(c(1, 2), c(TRUE, NA), list("s", "t"), as.Date(c("2020-01-01",
-        "2020-01-02")), c(1 + 0i, 2 + 0i), as.raw(1:2), matrix(c("s", "t")))) {
+        NULL
+    })
+    lapply(list(c(1, 2), c(TRUE, NA), list("s", "t"), as.Date(c("2020-01-01",
+        "2020-01-02")), c(1 + 0i, 2 + 0i), as.raw(1:2), matrix(c("s", "t"))), function(value) {
         bad <- valid
         bad$left <- stats::setNames(value, c("x1", "x2"))
         expect_error(stateStability(cmp, bad))
-    }
+        NULL
+    })
 })
 
-test_that("typed IDs are lossless and vector names never redefine their family", {
+test_that("typed IDs are lossless, and vector names never change an ID's type", {
     families <- list(1:2, S4Vectors::as.LLint(c("9007199254740992", "9007199254740993")))
     if (requireNamespace("bit64", quietly = TRUE)) {
         families[[3]] <- bit64::as.integer64(c("9007199254740992", "9007199254740993"))
     }
-    for (ids in families) {
-        cmp <- wp04_compare(ids1 = ids, ids2 = rev(ids))
-        states <- wp06_states(cmp, c("s", "t"), c("s", "t"))
+    lapply(families, function(ids) {
+        cmp <- comparisonFixture(ids1 = ids, ids2 = rev(ids))
+        states <- stateMappings(cmp, c("s", "t"), c("s", "t"))
         states$left <- states$left[2:1, ]
         r <- stateStability(cmp, states)
         expect_identical(r$cells$left$cell_id, ids)
         expect_identical(r$cells$left$state, c("s", "t"))
         states$left <- stats::setNames(c("s", "t"), as.character(ids))
         expect_error(stateStability(cmp, states), "character|family|typed")
-    }
+        NULL
+    })
 })
 
-test_that("outputs follow comparison order and do not mutate or rematch", {
-    cmp <- wp04_compare(matrix(c(3L, 1L, 2L, 4L), 2))
+test_that("outputs follow the comparison's order and never modify or rematch it", {
+    cmp <- comparisonFixture(matrix(c(3L, 1L, 2L, 4L), 2))
     before <- serialize(cmp, NULL)
     states <- list(right = c(a2 = "t", a1 = "s"), left = c(x2 = "t", x1 = "s"))
     r <- stateStability(cmp, states)
@@ -262,9 +279,9 @@ test_that("outputs follow comparison order and do not mutate or rematch", {
     saveRDS(r, path)
     expect_identical(readRDS(path), r)
     # Equal run-local cell spellings do not create cross-run correspondence.
-    same_ids <- wp04_compare(matrix(c(0L, 3L, 2L, 0L), 2),
+    sameIds <- comparisonFixture(matrix(c(0L, 3L, 2L, 0L), 2),
                             ids1 = c("a", "b"), ids2 = c("a", "b"))
-    r <- stateStability(same_ids, list(left = c(a = "s", b = "t"),
+    r <- stateStability(sameIds, list(left = c(a = "s", b = "t"),
                                       right = c(a = "s", b = "t")))
     expect_identical(r$global$same_state_mass, 0)
     expect_identical(r$global$different_state_mass, 5)

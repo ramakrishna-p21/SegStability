@@ -18,3 +18,5 @@
 ^.*\.BiocCheck$
 ^\.dependency-install\.log$
 ^\.verification.*$
+^man-roxygen$
+^\.serena$

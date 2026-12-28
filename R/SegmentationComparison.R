@@ -1,6 +1,6 @@
 # Assisted-by: OpenAI Codex
 .exactCounts <- function(x) {
-    (is.integer(x) || identical(class(x), "numeric")) &&
+    .baseMeasurement(x) &&
         !anyNA(x) && all(is.finite(x) & x >= 0 & x <= 2^53 & x == floor(x))
 }
 
@@ -26,8 +26,8 @@
 
 .cellSummaryProblems <- function(cells) {
     required <- c("cell_id", "assigned_mass", "matched_mass", "unmatched_mass",
-                  "partner_count", "dominance_count", "component_id",
-                  "matched_fraction")
+        "partner_count", "dominance_count", "component_id",
+        "matched_fraction")
     if (!all(required %in% colnames(cells))) {
         return("Missing cell summary columns")
     }
@@ -38,7 +38,7 @@
     if (!isTRUE(ids)) return(ids)
     counts <- required[2:6]
     if (!all(vapply(counts, function(nm) .exactCounts(cells[[nm]]),
-                    logical(1))) ||
+        logical(1))) ||
         any(cells$matched_mass > cells$assigned_mass) ||
         any(cells$unmatched_mass != cells$assigned_mass - cells$matched_mass) ||
         any(cells$dominance_count > cells$partner_count)) {
@@ -65,14 +65,14 @@
 
 .componentProblems <- function(components, cells1, cells2) {
     required <- c("component_id", "n_segmentation_1", "n_segmentation_2",
-                  "component_class")
+        "component_class")
     if (!all(required %in% colnames(components)) ||
         !identical(components$component_id, seq_len(nrow(components)))) {
         return("Invalid component table or component IDs")
     }
     for (cells in list(cells1, cells2)) {
         id <- cells$component_id
-        if (!is.integer(id) || anyNA(id) ||
+        if (!.plainInteger(id) || anyNA(id) ||
             any(id < 1L | id > nrow(components))) {
             return("Invalid cell component references")
         }
@@ -102,12 +102,12 @@
     }
     e <- S4Vectors::mcols(h)
     flags <- c("dominant_1", "dominant_2", "unique_dominant_1",
-               "unique_dominant_2", "reciprocal_dominant")
+        "unique_dominant_2", "reciprocal_dominant")
     if (!all(c("weight", "fraction_1", "fraction_2", flags) %in%
-             colnames(e)) || is.na(.countTotal(e$weight)) ||
+        colnames(e)) || is.na(.countTotal(e$weight)) ||
         any(e$weight == 0) ||
         !all(vapply(flags, function(n) is.logical(e[[n]]) &&
-                    !anyNA(e[[n]]), logical(1)))) {
+            !anyNA(e[[n]]), logical(1)))) {
         return("Invalid positive whole edge weights or graph metadata")
     }
     TRUE
@@ -117,7 +117,7 @@
     q <- S4Vectors::from(h)
     s <- S4Vectors::to(h)
     e <- S4Vectors::mcols(h)
-    for (side in 1:2) {
+    for (side in seq_len(2L)) {
         cells <- if (side == 1L) c1 else c2
         idx <- if (side == 1L) q else s
         f <- e[[paste0("fraction_", side)]]
@@ -135,7 +135,7 @@
         }
     }
     if (any(e$reciprocal_dominant !=
-            (e$unique_dominant_1 & e$unique_dominant_2))) {
+        (e$unique_dominant_1 & e$unique_dominant_2))) {
         return("Invalid reciprocal dominance flags")
     }
     TRUE
@@ -148,13 +148,13 @@
     a <- object@assignment_summary
     statuses <- c("assigned", "unassigned", "ambiguous")
     totals <- c(.countTotal(a$n_molecules), .countTotal(e$weight),
-                .countTotal(c1$assigned_mass), .countTotal(c2$assigned_mass))
+        .countTotal(c1$assigned_mass), .countTotal(c2$assigned_mass))
     if (!all(c("status_1", "status_2", "n_molecules") %in% colnames(a)) ||
         !identical(a$status_1, rep(statuses, each = 3L)) ||
         !identical(a$status_2, rep(statuses, 3L)) ||
         anyNA(totals) || totals[1L] != object@universe_size ||
         totals[2L] != a$n_molecules[1L] ||
-        totals[3L] != sum(a$n_molecules[1:3]) ||
+        totals[3L] != sum(a$n_molecules[seq_len(3L)]) ||
         totals[4L] != sum(a$n_molecules[c(1L, 4L, 7L)])) {
         return("Invalid assignment-status conservation summary")
     }
@@ -177,7 +177,7 @@
         length(object@universe_size) != 1L ||
         !.exactCounts(object@universe_size)) {
         return(paste("Invalid comparison fingerprint metadata, schema",
-                     "or universe_size"))
+            "or universe_size"))
     }
     c1 <- object@cell_summary_1
     c2 <- object@cell_summary_2
@@ -193,7 +193,7 @@
     problems <- .componentProblems(object@components, c1, c2)
     if (!isTRUE(problems)) return(problems)
     if (any(c1$component_id[S4Vectors::from(h)] !=
-            c2$component_id[S4Vectors::to(h)])) {
+        c2$component_id[S4Vectors::to(h)])) {
         return("Edge endpoints have different component IDs")
     }
     .assignmentSummaryProblems(object)
@@ -206,66 +206,70 @@
 #' not establish biological truth or rank segmentation accuracy.
 #' @rdname SegmentationComparison
 #' @md
-#' @details Create results with [compareSegmentations()]; there is no public
-#'   comparison constructor or replacement API. Query and subject indices in
-#'   the Hits returned by correspondenceEdges() refer to the full side-1 and
-#'   side-2 census rows. Edges are unique positive pairs sorted by query then
-#'   subject. External cell IDs remain lossless in the side tables.
+#' @details Create results with
+#' [compareSegmentations()];
+#' there is no public comparison constructor or replacement API. Query and
+#' subject indices in the Hits returned by correspondenceEdges() refer to
+#' the full side-1 and side-2 census rows. Edges are unique positive pairs
+#' sorted by query then subject. External cell IDs remain lossless in the
+#' side tables.
 #'
-#'   Edge metadata columns are weight, fraction_1, fraction_2, dominant_1,
-#'   dominant_2, unique_dominant_1, unique_dominant_2 and reciprocal_dominant.
-#'   Directional fractions divide shared weight by the endpoint's complete
-#'   assigned mass. Dominance maximizes those fractions. Comparing integer
-#'   weights is exactly equivalent because the denominator is constant across
-#'   an endpoint's edges, and avoids rounding-induced ties. Every exact tie is
-#'   retained. Reciprocity requires a unique maximum on both endpoints.
+#' Edge metadata columns are weight, fraction_1, fraction_2, dominant_1,
+#' dominant_2, unique_dominant_1, unique_dominant_2 and reciprocal_dominant.
+#' Directional fractions divide shared weight by the endpoint's complete
+#' assigned mass. Dominance maximizes those fractions. Comparing integer
+#' weights is exactly equivalent because the denominator is constant across
+#' an endpoint's edges, and avoids rounding-induced ties. Every exact tie is
+#' retained. Reciprocity requires a unique maximum on both endpoints.
 #'
-#'   Cell tables contain cell_id, assigned_mass, matched_mass, unmatched_mass,
-#'   partner_count, dominance_count, component_id and matched_fraction, in
-#'   original census order. Matched mass sums incident weights; unmatched mass
-#'   is assigned minus matched. Zero-molecule and zero-correspondence cells
-#'   remain explicit. No edges means zero dominance_count; one maximum means
-#'   unique dominance; more than one means a tie. matched_fraction is NA for
-#'   zero assigned mass, and otherwise matched_mass/assigned_mass.
+#' Cell tables contain cell_id, assigned_mass, matched_mass, unmatched_mass,
+#' partner_count, dominance_count, component_id and matched_fraction, in
+#' original census order. Matched mass sums incident weights; unmatched mass
+#' is assigned minus matched. Zero-molecule and zero-correspondence cells
+#' remain explicit. No edges means zero dominance_count; one maximum means
+#' unique dominance; more than one means a tie. matched_fraction is NA for
+#' zero assigned mass, and otherwise matched_mass/assigned_mass.
 #'
-#'   Components use the complete positive graph including isolates. The table
-#'   contains component_id, n_segmentation_1, n_segmentation_2 and
-#'   component_class. Cardinalities (1,1), (1,>1), (>1,1), (>1,>1) and isolated
-#'   (1,0)/(0,1) give one_to_one, split, merge, many_to_many and unmatched.
-#'   These are structural summaries, not biological split/merge events or
-#'   anchor topology. IDs follow first encountered node in side-1 then side-2
-#'   census order; census permutations may change component numbering.
+#' Components use the complete positive graph including isolates. The table
+#' contains component_id, n_segmentation_1, n_segmentation_2 and
+#' component_class. Cardinalities (1,1), (1,>1), (>1,1), (>1,>1) and isolated
+#' (1,0)/(0,1) give one_to_one, split, merge, many_to_many and unmatched.
+#' These are structural summaries, not biological split/merge events or
+#' anchor topology. IDs follow first encountered node in side-1 then side-2
+#' census order; census permutations may change component numbering.
 #'
-#'   Assignment accounting has nine rows with status_1, status_2 and
-#'   n_molecules.
-#'   Each side uses assigned, unassigned, ambiguous order; side 1 varies
-#'   slowest.
-#'   Every molecule contributes once. The assigned/assigned count equals total
-#'   edge weight and matched mass on either side. Unresolved statuses are not
-#'   forced onto edges or conflated with unmatched assigned mass.
+#' Assignment accounting has nine rows with status_1, status_2 and
+#' n_molecules.
+#' Each side uses assigned, unassigned, ambiguous order; side 1 varies
+#' slowest.
+#' Every molecule contributes once. The assigned/assigned count equals total
+#' edge weight and matched mass on either side. Unresolved statuses are not
+#' forced onto edges or conflated with unmatched assigned mass.
 #'
-#'   Counts are exact whole-valued numeric values at most 2^53. Comparisons
-#'   retain internal source bindings, coordinate declarations and nested set/
-#'   segmentation provenance with unknown values preserved. They contain no
-#'   molecule universe, molecule assignment vectors, geometry or states.
-#'   Structural validity does not recompute fingerprints. Standard R copy and
-#'   serialization semantics apply, including reference-valued ancillary data.
+#' Counts are exact whole-valued numeric values at most 2^53. Comparisons
+#' retain internal source bindings, coordinate declarations and nested set/
+#' segmentation provenance with unknown values preserved. They contain no
+#' molecule universe, molecule assignment vectors, geometry or states.
+#' Structural validity does not recompute fingerprints. Standard R copy and
+#' serialization semantics apply, including reference-valued ancillary data.
 #' @param x A SegmentationComparison.
 #' @param object A SegmentationComparison to display or summarize.
 #' @param segmentation Exactly one of the two compared segmentation names.
 #' @param ... Additional summary arguments; currently unused.
 #' @return correspondenceEdges() returns Hits. cellSummary(), componentSummary()
-#'   and assignmentSummary() return DataFrames. segmentationNames() returns
-#'   the two names in comparison order; provenance() returns a SimpleList with
-#'   set and named segmentations entries. summary() returns a SimpleList with
-#'   segmentation_names, universe_size, cell_summary_1, cell_summary_2,
-#'   components, assignment_summary and coordinate_info. The coordinate record
-#'   is returned unchanged, including unknowns, without validation, completion
-#'   or spatial prerequisites. show() displays structural counts.
-#' @seealso [compareSegmentations()], [SegmentationSet()]
+#' and assignmentSummary() return DataFrames. segmentationNames() returns
+#' the two names in comparison order; provenance() returns a SimpleList with
+#' set and named segmentations entries. summary() returns a SimpleList with
+#' segmentation_names, universe_size, cell_summary_1, cell_summary_2,
+#' components, assignment_summary and coordinate_info. The coordinate record
+#' is returned unchanged, including unknowns, without validation, completion
+#' or spatial prerequisites. show() displays structural counts.
+#' @seealso
+#' [compareSegmentations()],
+#' [SegmentationSet()]
 #' @examples
 #' m <- S4Vectors::DataFrame(molecule_id = c("m1", "m2"),
-#'                          feature_id = c("g", "g"))
+#'     feature_id = c("g", "g"))
 #' p <- SegmentationPartition(m, "left",
 #'     S4Vectors::DataFrame(cell_id = c("x", "empty")),
 #'     m$molecule_id, c("assigned", "assigned"), c("x", "x"))
@@ -300,7 +304,7 @@ methods::setClass("SegmentationComparison", slots = c(
 #' @export
 methods::setMethod("show", "SegmentationComparison", function(object) {
     cat("SegmentationComparison:", paste(object@segmentation_names,
-                                         collapse = " / "), "\n")
+        collapse = " / "), "\n")
     cat(" ", object@universe_size, "molecules;", nrow(object@cell_summary_1),
         "/", nrow(object@cell_summary_2), "cells;", length(object@edges),
         "positive edges;", nrow(object@components), "components\n")

@@ -8,20 +8,20 @@
 #' @param sample_id Explicit character source sample key.
 #' @param geometry_kind Either "col" or "annot", without automatic fallback.
 #' @param cell_map data.frame/DataFrame with unique character geometry_id source
-#'   keys and lossless cell_id values. Every selected geometry must be mapped.
+#' keys and lossless cell_id values. Every selected geometry must be mapped.
 #' @param cells Complete census data.frame/DataFrame or SegmentationPartition.
 #' @param coordinate_info Explicit coordinate declarations SimpleList; unknown
-#'   fields remain unknown. No metadata or registration is inferred.
+#' fields remain unknown. No metadata or registration is inferred.
 #' @param reference Optional SegmentationSet reference for existing validation.
 #' @return SimpleList(geometry, coordinate_info, validation). Geometry is sf
-#'   with exact cell_id; validation is the existing [validateGeometry()] report.
+#' with exact cell_id; validation is the existing [validateGeometry()] report.
 #' @details Source keys must be explicitly retained names, not automatic row
-#'   numbers. No coordinate repair, CRS stripping, transformation, union,
-#'   clipping or geometry dropping occurs. Census cells lacking geometry remain
-#'   unresolved. Structural, identity and declaration errors stop extraction;
-#'   per-cell eligibility failures are retained in the validation report.
-#'   Only geometry interoperability is supported; this helper constructs no
-#'   molecule universe. Both SpatialFeatureExperiment and sf are optional.
+#' numbers. No coordinate repair, CRS stripping, transformation, union,
+#' clipping or geometry dropping occurs. Census cells lacking geometry remain
+#' unresolved. Structural, identity and declaration errors stop extraction;
+#' per-cell eligibility failures are retained in the validation report.
+#' Only geometry interoperability is supported; this helper constructs no
+#' molecule universe. Both SpatialFeatureExperiment and sf are optional.
 #' @examples
 #' if (requireNamespace("SpatialFeatureExperiment", quietly = TRUE) &&
 #'     requireNamespace("sf", quietly = TRUE)) {
@@ -38,8 +38,9 @@
 #'     SpatialFeatureExperiment::colGeometry(sfe, "cellSeg", sample_id = "roi",
 #'         translate = FALSE) <- g
 #'     sidecar <- geometryFromSpatialFeatureExperiment(sfe, "cellSeg", "roi",
-#'         "col", data.frame(geometry_id = "source-cell", cell_id = "cell1"),
-#'         data.frame(cell_id = c("cell1", "empty")),
+#'         "col",
+#'         S4Vectors::DataFrame(geometry_id = "source-cell", cell_id = "cell1"),
+#'         S4Vectors::DataFrame(cell_id = c("cell1", "empty")),
 #'         S4Vectors::SimpleList(units = "micron", specimen_id = "roi1"))
 #'     sidecar$validation
 #' }
@@ -49,7 +50,7 @@ geometryFromSpatialFeatureExperiment <- function(object, type, sample_id,
     .adapterPackage("SpatialFeatureExperiment", object)
     if (!requireNamespace("sf", quietly = TRUE)) {
         stop("Optional package sf is required for geometry extraction",
-             call. = FALSE)
+            call. = FALSE)
     }
     geometry <- .sfeSourceGeometry(object, type, sample_id, geometry_kind)
     geometry <- .sfeMappedGeometry(geometry, cell_map)

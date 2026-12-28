@@ -1,6 +1,6 @@
 # Assisted-by: OpenAI Codex
 .scalarString <- function(x) {
-    is.character(x) && length(x) == 1L && !is.na(x) && nzchar(x)
+    .plainCharacter(x) && length(x) == 1L && !is.na(x) && nzchar(x)
 }
 
 .ambiguityProblems <- function(ambiguity, status, ncell) {
@@ -11,11 +11,11 @@
     h <- ambiguity$candidates
     if (!methods::is(e, "DataFrame") || !methods::is(h, "Hits") ||
         !all(c("molecule_index", "candidate_count", "candidate_ids_known") %in%
-             colnames(e))) {
+            colnames(e))) {
         return("Invalid ambiguity evidence or candidates structure")
     }
     if (!identical(e$molecule_index, which(status == 3L)) ||
-        !is.integer(e$candidate_count) ||
+        !.plainInteger(e$candidate_count) ||
         any(e$candidate_count < 0L, na.rm = TRUE) ||
         !is.logical(e$candidate_ids_known) || anyNA(e$candidate_ids_known)) {
         return("Invalid ambiguity indices, candidate_count or known flags")
@@ -54,7 +54,7 @@
     }
     s <- object@status
     i <- object@cell_index
-    if (length(s) != length(i) || anyNA(s) || any(!s %in% 1:3)) {
+    if (length(s) != length(i) || anyNA(s) || any(!s %in% seq_len(3L))) {
         return("status/cell_index lengths or status codes are invalid")
     }
     assigned <- s == 1L
@@ -75,7 +75,7 @@
         !identical(object@fingerprint_algorithm, "sha256") ||
         !identical(object@schema_version, "1")) {
         return(paste("Invalid fingerprint fields, version/algorithm",
-                     "or schema_version"))
+            "or schema_version"))
     }
     TRUE
 }
@@ -88,87 +88,87 @@
 #' @rdname SegmentationPartition
 #'
 #' @details Molecule and cell identifiers support base integer and character,
-#'   and certified exact paths for S4Vectors LLint and optional bit64 integer64.
-#'   Ordinary double, logical, factor, complex, raw, missing and empty
-#'   identifiers
-#'   are rejected. Matching requires the same family and never converts IDs
-#'   through ordinary double. Original cell IDs and census order are preserved,
-#'   including cells with no molecules. No cell ID is an implicit sentinel.
+#' and certified exact paths for S4Vectors LLint and optional bit64 integer64.
+#' Ordinary double, logical, factor, complex, raw, missing and empty
+#' identifiers
+#' are rejected. Matching requires the same family and never converts IDs
+#' through ordinary double. Original cell IDs and census order are preserved,
+#' including cells with no molecules. No cell ID is an implicit sentinel.
 #'
-#'   For v0.99, feature IDs support base character only. Missing and empty
-#'   values
-#'   fail; whitespace, spelling, case and Unicode sequences are preserved
-#'   without
-#'   normalization. There is no automatic conversion from other types. Repeated
-#'   features across molecules are valid; internal dictionary entries are unique
-#'   in first-occurrence order and map deterministically to integer feature
-#'   indices.
+#' For v0.99, feature IDs support base character only. Missing and empty
+#' values
+#' fail; whitespace, spelling, case and Unicode sequences are preserved
+#' without
+#' normalization. There is no automatic conversion from other types. Repeated
+#' features across molecules are valid; internal dictionary entries are unique
+#' in first-occurrence order and map deterministically to integer feature
+#' indices.
 #'
-#'   Construction verifies exact molecule membership and reorders assignments
-#'   once to the supplied universe order. Assignment-side molecule IDs are then
-#'   discarded. Internal status codes and positional indices are implementation
-#'   details; use the accessors. Do not mutate scientific core slots.
+#' Construction verifies exact molecule membership and reorders assignments
+#' once to the supplied universe order. Assignment-side molecule IDs are then
+#' discarded. Internal status codes and positional indices are implementation
+#' details; use the accessors. Do not mutate scientific core slots.
 #'
-#'   Ambiguity input uses external IDs. Its evidence table has molecule_id,
-#'   candidate_count (nonnegative whole count or NA), and candidate_ids_known
-#'   (nonmissing logical). Its candidates table has molecule_id and cell_id.
-#'   Both tables use the same ID families as their universe/census. Candidate
-#'   pairs must be unique. Known sets are complete and counts must agree;
-#'   omitted known counts are derived from the supplied set. Count-only evidence
-#'   has a known count and FALSE known flag; entirely unknown evidence has NA
-#'   count and FALSE flag. Omitted evidence for ambiguous molecules remains
-#'   entirely unknown. No candidate identities are fabricated. Counts do not
-#'   impose an additional biological threshold on unresolved assignments.
+#' Ambiguity input uses external IDs. Its evidence table has molecule_id,
+#' candidate_count (nonnegative whole count or NA), and candidate_ids_known
+#' (nonmissing logical). Its candidates table has molecule_id and cell_id.
+#' Both tables use the same ID families as their universe/census. Candidate
+#' pairs must be unique. Known sets are complete and counts must agree;
+#' omitted known counts are derived from the supplied set. Count-only evidence
+#' has a known count and FALSE known flag; entirely unknown evidence has NA
+#' count and FALSE flag. Omitted evidence for ambiguous molecules remains
+#' entirely unknown. No candidate identities are fabricated. Counts do not
+#' impose an additional biological threshold on unresolved assignments.
 #'
-#'   Internal version 1 SHA-256 fingerprints bind ordered molecule/feature
-#'   identity
-#'   and ordered census/assignment/ambiguity content. Canonical encoding uses
-#'   framed fields, exact decimal integer keys, ID-family tags and missingness
-#'   tags. Character text is encoded in UTF-8 without normalization; byte-marked
-#'   strings retain their bytes. Census and universe order affect the digest;
-#'   candidate input order does not. Optional molecule/cell metadata, run
-#'   metadata
-#'   and provenance are outside this identity/assignment digest scope.
-#'   Fingerprints
-#'   establish neither source authenticity nor provenance. Structural validity
-#'   checks fingerprint fields without repeating expensive source-ID matching.
+#' Internal version 1 SHA-256 fingerprints bind ordered molecule/feature
+#' identity
+#' and ordered census/assignment/ambiguity content. Canonical encoding uses
+#' framed fields, exact decimal integer keys, ID-family tags and missingness
+#' tags. Character text is encoded in UTF-8 without normalization; byte-marked
+#' strings retain their bytes. Census and universe order affect the digest;
+#' candidate input order does not. Optional molecule/cell metadata, run
+#' metadata
+#' and provenance are outside this identity/assignment digest scope.
+#' Fingerprints
+#' establish neither source authenticity nor provenance. Structural validity
+#' checks fingerprint fields without repeating expensive source-ID matching.
 #'
 #' @param molecules A data.frame or S4Vectors DataFrame with lossless
-#'   molecule_id and base character feature_id columns. Row order defines the
-#'   immutable
-#'   universe.
-#'   Additional columns are retained internally without transformation. Internal
-#'   molecule_index and feature_index columns are reserved.
+#' molecule_id and base character feature_id columns. Row order defines the
+#' immutable
+#' universe.
+#' Additional columns are retained internally without transformation. Internal
+#' molecule_index and feature_index columns are reserved.
 #' @param name Nonempty, nonmissing character scalar naming the segmentation.
 #' @param cells A data.frame or S4Vectors DataFrame with unique lossless cell_id
-#'   for the full census, including zero-molecule cells.
+#' for the full census, including zero-molecule cells.
 #' @param molecule_id External assignment molecule IDs, exactly the universe
-#'   members in any order, using the universe ID family.
+#' members in any order, using the universe ID family.
 #' @param status Character vector parallel to molecule_id, containing only
-#'   assigned, unassigned or ambiguous.
+#' assigned, unassigned or ambiguous.
 #' @param cell_id Cell IDs parallel to molecule_id. Assigned entries must name
-#'   census cells; unresolved entries must be missing in the census ID family.
-#'   NULL is permitted only when there are no assigned molecules.
+#' census cells; unresolved entries must be missing in the census ID family.
+#' NULL is permitted only when there are no assigned molecules.
 #' @param ambiguity NULL for unknown candidate evidence, or a S4Vectors
-#'   SimpleList
-#'   containing external-ID-keyed evidence and candidates DataFrames.
+#' SimpleList
+#' containing external-ID-keyed evidence and candidates DataFrames.
 #' @param run_metadata S4Vectors SimpleList of run metadata; empty by default.
 #' @param provenance S4Vectors SimpleList of provenance. Missing standardized
-#'   concepts receive explicit unknown placeholders; supplied values are
-#'   retained.
+#' concepts receive explicit unknown placeholders; supplied values are
+#' retained.
 #' @param metadata S4Vectors SimpleList of ancillary metadata; empty by default.
 #' @param x A SegmentationPartition.
 #' @param object A SegmentationPartition to display.
 #' @return SegmentationPartition() returns a validated SegmentationPartition.
-#'   cellCensus() returns the full cell DataFrame; assignmentStatus() returns
-#'   semantic character statuses in universe order; ambiguityData() returns a
-#'   SimpleList with index-based evidence and molecule-to-cell Hits.
-#'   provenance() and runMetadata() return their respective SimpleLists.
+#' cellCensus() returns the full cell DataFrame; assignmentStatus() returns
+#' semantic character statuses in universe order; ambiguityData() returns a
+#' SimpleList with index-based evidence and molecule-to-cell Hits.
+#' provenance() and runMetadata() return their respective SimpleLists.
 #' @slot name Segmentation name.
 #' @slot cells Explicit lossless cell census DataFrame.
 #' @slot status Internal integer status enum in universe order.
-#' @slot cell_index Integer census row for assigned molecules, NA otherwise.
-#' @slot ambiguity SimpleList containing evidence DataFrame and candidate Hits.
+#' @slot cell_index Census row of assigned molecules, else NA.
+#' @slot ambiguity SimpleList of evidence DataFrame and candidate Hits.
 #' @slot run_metadata Structured run metadata SimpleList.
 #' @slot provenance Structured provenance SimpleList, retaining unknowns.
 #' @slot universe_fingerprint Universe identity digest as character.
@@ -205,20 +205,22 @@ methods::setClass("SegmentationPartition", slots = c(
 .completeProvenance <- function(provenance) {
     if (!methods::is(provenance, "SimpleList") ||
         (length(provenance) && (is.null(names(provenance)) ||
-         anyNA(names(provenance)) || any(!nzchar(names(provenance))) ||
-         anyDuplicated(names(provenance))))) {
+            anyNA(names(provenance)) || any(!nzchar(names(provenance))) ||
+            anyDuplicated(names(provenance))))) {
         stop("provenance must be a uniquely named SimpleList", call. = FALSE)
     }
     fields <- c("source", "source_version", "retrieval_date", "source_hashes",
         "software", "software_version", "software_hashes", "command",
         "parameters", "model", "threads", "runtime", "observation_window",
         "output_hashes")
-    for (field in setdiff(fields, names(provenance))) {
-        provenance[[field]] <- switch(field,
+    missing <- setdiff(fields, names(provenance))
+    defaults <- lapply(missing, function(field) {
+        switch(field,
             threads = NA_integer_, runtime = NA_real_,
             parameters = S4Vectors::SimpleList(),
             observation_window = S4Vectors::SimpleList(), NA_character_)
-    }
+    })
+    if (length(missing)) provenance[missing] <- defaults
     provenance
 }
 
@@ -229,7 +231,7 @@ SegmentationPartition <- function(molecules, name, cells, molecule_id, status,
     provenance = S4Vectors::SimpleList(), metadata = S4Vectors::SimpleList()) {
     if (!.scalarString(name)) {
         stop("name must be a nonempty nonmissing character scalar",
-             call. = FALSE)
+            call. = FALSE)
     }
     universe <- .prepareUniverse(molecules)
     cells <- .ingestionTable(cells, "cells")
@@ -249,18 +251,18 @@ SegmentationPartition <- function(molecules, name, cells, molecule_id, status,
     if (!is.null(cell_id)) {
         cell_id <- cell_id[order]
     }
-    cell_index <- .mapCells(cell_id, cells$cell_id, status)
+    cellIndex <- .mapCells(cell_id, cells$cell_id, status)
     ambiguity <- .prepareAmbiguity(ambiguity, universe$molecules$molecule_id,
-                                   cells$cell_id, status)
+        cells$cell_id, status)
     provenance <- .completeProvenance(provenance)
     if (!methods::is(run_metadata, "SimpleList") ||
         !methods::is(metadata, "SimpleList")) {
         stop("run_metadata and metadata must be SimpleList", call. = FALSE)
     }
     fingerprint <- .assignmentFingerprint(universe$fingerprint_value, cells,
-                                           status, cell_index, ambiguity)
+        status, cellIndex, ambiguity)
     object <- methods::new("SegmentationPartition", name = name, cells = cells,
-        status = status, cell_index = cell_index, ambiguity = ambiguity,
+        status = status, cell_index = cellIndex, ambiguity = ambiguity,
         run_metadata = run_metadata, provenance = provenance,
         universe_fingerprint = universe$fingerprint_value,
         assignment_fingerprint = fingerprint$fingerprint_value,
@@ -277,18 +279,18 @@ SegmentationPartition <- function(molecules, name, cells, molecule_id, status,
         .validateUniverse(universe)
         if (length(object@status) != nrow(universe$molecules) ||
             !identical(object@universe_fingerprint,
-                       universe$fingerprint_value) ||
+                universe$fingerprint_value) ||
             !identical(object@fingerprint_version,
-                       universe$fingerprint_version) ||
+                universe$fingerprint_version) ||
             !identical(object@fingerprint_algorithm,
-                       universe$fingerprint_algorithm)) {
+                universe$fingerprint_algorithm)) {
             stop("Partition universe binding mismatch", call. = FALSE)
         }
     }
     calculated <- .assignmentFingerprint(object@universe_fingerprint,
         object@cells, object@status, object@cell_index, object@ambiguity)
     if (!identical(object@assignment_fingerprint,
-                   calculated$fingerprint_value)) {
+        calculated$fingerprint_value)) {
         stop("Partition assignment fingerprint mismatch", call. = FALSE)
     }
     invisible(NULL)

@@ -38,7 +38,7 @@
         distances <- vector("list", n1 + n2)
         previous <- rep(NA_integer_, n1 + n2)
         roots <- setdiff(seq_len(n1), q[selected])
-        for (i in roots) distances[[i]] <- 0
+        distances[roots] <- rep(list(0), length(roots))
         # Residual costs reverse selected edges; Bellman-Ford handles negatives.
         from <- ifelse(selected, n1 + s, q)
         to <- ifelse(selected, q, n1 + s)
@@ -68,14 +68,19 @@
             }
         }
         if (is.na(terminal)) break
-        path <- integer()
+        # A simple predecessor path visits at most n1 + n2 vertices.
+        # Keep the original cycle limit even for a malformed predecessor chain.
+        path <- integer(n1 + n2)
+        lengthPath <- 0L
         node <- terminal
         while (!is.na(previous[node])) {
             e <- previous[node]
-            path <- c(path, e)
+            if (lengthPath == length(path)) stop("Matching residual path cycle")
+            lengthPath <- lengthPath + 1L
+            path[lengthPath] <- e
             node <- from[e]
-            if (length(path) > n1 + n2) stop("Matching residual path cycle")
         }
+        path <- path[seq_len(lengthPath)]
         selected[path] <- !selected[path]
     }
     which(selected)
@@ -84,27 +89,31 @@
 .geometryMatchingComponent <- function(q, s, w) {
     optimum <- .geometryOptimum(q, s, w)
     objective <- .geometryExactSum(w[optimum])
-    chosen <- integer()
+    chosen <- integer(min(length(unique(q)), length(unique(s))))
+    nChosen <- 0L
+    current <- .geometryExactSum(integer())
     remaining <- seq_along(w)
     for (e in seq_along(w)) {
-        current <- .geometryExactSum(w[chosen])
         if (.geometryExactCompare(current, objective) == 0) {
             break
         }
         if (!e %in% remaining) next
         available <- remaining[remaining > e & q[remaining] != q[e] &
-                                   s[remaining] != s[e]]
+            s[remaining] != s[e]]
         residual <- .geometryOptimum(q[available], s[available], w[available])
-        candidate <- c(chosen, e, available[residual])
+        candidate <- c(chosen[seq_len(nChosen)], e, available[residual])
         total <- .geometryExactSum(w[candidate])
         # Determinism requires EXACT equality of the unmodified objective.
         if (.geometryExactCompare(total, objective) == 0) {
-            chosen <- c(chosen, e)
+            nChosen <- nChosen + 1L
+            chosen[nChosen] <- e
+            current <- .geometryExactAdd(current, w[e])
             remaining <- available
         } else {
             remaining <- remaining[remaining != e]
         }
     }
+    chosen <- chosen[seq_len(nChosen)]
     if (.geometryExactCompare(.geometryExactSum(w[chosen]), objective) != 0) {
         stop("Exact optimal matching tie resolution failed")
     }
@@ -121,15 +130,14 @@
     s <- s[order]
     w <- w[order]
     # Geometric components are computational partitions, not primary components.
-    compact_q <- match(q, unique(q))
-    compact_s <- match(s, unique(s))
-    groups <- .graphComponents(compact_q, compact_s,
-                              max(compact_q), max(compact_s))$side1[compact_q]
-    result <- integer()
-    for (group in unique(groups)) {
-        index <- which(groups == group)
-        selected <- .geometryMatchingComponent(q[index], s[index], w[index])
-        result <- c(result, index[selected])
-    }
-    sort(order[result])
+    compactQ <- match(q, unique(q))
+    compactS <- match(s, unique(s))
+    groups <- .graphComponents(compactQ, compactS,
+        max(compactQ), max(compactS))$side1[compactQ]
+    positions <- split(seq_along(groups), groups)
+    selected <- lapply(positions, function(index) {
+        local <- .geometryMatchingComponent(q[index], s[index], w[index])
+        index[local]
+    })
+    sort(order[unlist(selected, use.names = FALSE)])
 }

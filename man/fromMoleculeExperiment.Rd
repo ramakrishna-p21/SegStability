@@ -62,8 +62,8 @@ registration stays unknown; coordinates are never transformed.}
 }
 \value{
 A SimpleList of exactly the six [SegmentationSet()] arguments,
-  containing a single validated partition. Use
-  `do.call(SegmentationSet, as.list(result))` to construct the set.
+containing a single validated partition. Use
+`do.call(SegmentationSet, as.list(result))` to construct the set.
 }
 \description{
 Translate one MoleculeExperiment assay/sample into constructor arguments
@@ -72,25 +72,25 @@ upstream processing; coordinates or row order cannot recover lost identity.
 }
 \details{
 Feature identity comes from retained character feature keys.
-  Extraction follows table order; IDs never come from that order. Explicit
-  assignments and a full census are required because upstream boundaries
-  and assigned molecule rows cannot establish completeness or ambiguity.
-  Default upstream essential imports may discard molecule IDs and are then
-  unsupported. All certified ID families are preserved, including optional
-  integer64. Source tables require compatible schemas; extra columns survive.
-  Canonical ID/feature/coordinate columns precede ancillary columns. With a
-  supplied universe, its column order is retained instead.
-  Source object, geometry and assays are not modified or recomputed.
+Extraction follows table order; IDs never come from that order. Explicit
+assignments and a full census are required because upstream boundaries
+and assigned molecule rows cannot establish completeness or ambiguity.
+Default upstream essential imports may discard molecule IDs and are then
+unsupported. All certified ID families are preserved, including optional
+integer64. Source tables require compatible schemas; extra columns survive.
+Canonical ID/feature/coordinate columns precede ancillary columns. With a
+supplied universe, its column order is retained instead.
+Source object, geometry and assays are not modified or recomputed.
 }
 \examples{
 if (requireNamespace("MoleculeExperiment", quietly = TRUE)) {
-    tab <- data.frame(molecule_id = c("001", "002"),
+    tab <- S4Vectors::DataFrame(molecule_id = c("001", "002"),
         x_location = c(1, 2), y_location = c(3, 4))
     me <- MoleculeExperiment::MoleculeExperiment(
         molecules = list(detected = list(roi = list(g = tab))))
     args <- fromMoleculeExperiment(me, "detected", "roi", "native", "roi1",
-        cells = data.frame(cell_id = c("cell1", "empty")),
-        assignments = data.frame(molecule_id = c("002", "001"),
+        cells = S4Vectors::DataFrame(cell_id = c("cell1", "empty")),
+        assignments = S4Vectors::DataFrame(molecule_id = c("002", "001"),
             status = c("unassigned", "assigned"),
             cell_id = c(NA_character_, "cell1")))
     ss <- do.call(SegmentationSet, as.list(args))

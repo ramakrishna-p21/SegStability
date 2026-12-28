@@ -1,5 +1,5 @@
 # Assisted-by: OpenAI Codex
-test_that("historical contingency fixtures retain graph and dominance semantics", {
+test_that("known overlap tables give the expected graph and dominance results", {
     # Validated matrices from 136/144; topology expectations are not ported.
     cases <- list(identity = diag(c(60L, 40L)), split = matrix(c(60L, 40L), 1L),
         merge = matrix(c(60L, 40L), 2L),
@@ -8,9 +8,9 @@ test_that("historical contingency fixtures retain graph and dominance semantics"
     classes <- list(c("one_to_one", "one_to_one"), "split", "merge",
                     "many_to_many", "many_to_many", "split")
     reciprocal <- c(2L, 1L, 1L, 1L, 0L, 0L)
-    for (k in seq_along(cases)) {
+    lapply(seq_along(cases), function(k) {
         m <- cases[[k]]
-        x <- wp04_compare(m)
+        x <- comparisonFixture(m)
         h <- correspondenceEdges(x)
         q <- S4Vectors::from(h)
         s <- S4Vectors::to(h)
@@ -19,7 +19,7 @@ test_that("historical contingency fixtures retain graph and dominance semantics"
         expect_identical(order(q, s, method = "radix"), seq_along(q))
         expect_identical(componentSummary(x)$component_class, classes[[k]])
         expect_equal(sum(e$reciprocal_dominant), reciprocal[k])
-        for (side in 1:2) {
+        lapply(1:2, function(side) {
             c <- cellSummary(x, c("left", "right")[side])
             index <- if (side == 1L) q else s
             f <- e[[paste0("fraction_", side)]]
@@ -31,13 +31,15 @@ test_that("historical contingency fixtures retain graph and dominance semantics"
                 expect_identical(d[z], e$weight[z] == max(e$weight[z]))
                 expect_equal(c$dominance_count[i], sum(d[z]))
             }
-        }
+            NULL
+        })
         expect_true(validObject(x))
-    }
+        NULL
+    })
 })
 
-test_that("each assigned/assigned molecule contributes once before aggregation", {
-    ss <- wp04_set(matrix(c(3L, 2L, 1L, 0L), 2L), extra = list(
+test_that("each molecule assigned in both segmentations is counted exactly once", {
+    ss <- comparisonSet(matrix(c(3L, 2L, 1L, 0L), 2L), extra = list(
         i = c(1L, 1L, NA_integer_, NA_integer_),
         j = c(NA_integer_, NA_integer_, 2L, NA_integer_),
         s1 = c("assigned", "assigned", "ambiguous", "unassigned"),
@@ -60,7 +62,7 @@ test_that("each assigned/assigned molecule contributes once before aggregation",
     expect_equal(sum(raw$weight), sum(e$weight))
     expect_equal(sum(e$weight), n)
     expect_equal(sum(a$n_molecules), x@universe_size)
-    for (side in 1:2) {
+    lapply(1:2, function(side) {
         c <- cellSummary(x, c("left", "right")[side])
         expect_equal(sum(c$matched_mass), n)
         expect_equal(c$assigned_mass, c$matched_mass + c$unmatched_mass)
@@ -76,15 +78,16 @@ test_that("each assigned/assigned molecule contributes once before aggregation",
                 e[[paste0("fraction_", side)]][z] ==
                 max(e[[paste0("fraction_", side)]][z]))
         }
-    }
+        NULL
+    })
 })
 
-test_that("all status combinations and full census isolates remain explicit", {
+test_that("every status combination and every cell with no correspondence stays visible", {
     statuses <- c("assigned", "unassigned", "ambiguous")
     extra <- list(s1 = rep(statuses, each = 3L), s2 = rep(statuses, 3L))
     extra$i <- ifelse(extra$s1 == "assigned", 1L, NA_integer_)
     extra$j <- ifelse(extra$s2 == "assigned", 1L, NA_integer_)
-    x <- wp04_compare(matrix(0L, 2L, 2L), extra = extra)
+    x <- comparisonFixture(matrix(0L, 2L, 2L), extra = extra)
     expect_identical(assignmentSummary(x)$n_molecules, rep(1, 9L))
     expect_identical(cellSummary(x, "left")$assigned_mass, c(3, 0))
     expect_identical(cellSummary(x, "left")$matched_fraction, c(1/3, NA_real_))
@@ -92,25 +95,26 @@ test_that("all status combinations and full census isolates remain explicit", {
     expect_identical(cellSummary(x, "right")$component_id, c(1L, 3L))
     expect_identical(componentSummary(x)$component_class,
                      c("one_to_one", "unmatched", "unmatched"))
-    z <- wp04_compare(matrix(0L, 2L, 2L), extra = list(i = 1L,
+    z <- comparisonFixture(matrix(0L, 2L, 2L), extra = list(i = 1L,
         j = NA_integer_, s1 = "assigned", s2 = "unassigned"))
     expect_length(correspondenceEdges(z), 0L)
     expect_identical(cellSummary(z, "left")$assigned_mass, c(1, 0))
     expect_identical(cellSummary(z, "left")$dominance_count, c(0L, 0L))
     expect_identical(cellSummary(z, "left")$matched_fraction, c(0, NA_real_))
     expect_identical(componentSummary(z)$component_class, rep("unmatched", 4L))
-    for (dims in list(c(0L, 0L), c(0L, 2L), c(2L, 0L))) {
-        y <- wp04_compare(matrix(0L, dims[1L], dims[2L]))
+    lapply(list(c(0L, 0L), c(0L, 2L), c(2L, 0L)), function(dims) {
+        y <- comparisonFixture(matrix(0L, dims[1L], dims[2L]))
         expect_true(validObject(y))
         expect_equal(nrow(componentSummary(y)), sum(dims))
         expect_type(componentSummary(y)$component_class, "character")
         expect_equal(S4Vectors::nLnode(correspondenceEdges(y)), dims[1L])
         expect_equal(S4Vectors::nRnode(correspondenceEdges(y)), dims[2L])
-    }
+        NULL
+    })
 })
 
-test_that("a weak positive edge joins components before any selection", {
-    x <- wp04_compare(matrix(c(9L, 0L, 1L, 8L), 2L))
+test_that("even a weak overlap joins cells into one component before any filtering", {
+    x <- comparisonFixture(matrix(c(9L, 0L, 1L, 8L), 2L))
     h <- correspondenceEdges(x)
     expect_length(h, 3L)
     expect_identical(componentSummary(x)$component_class, "many_to_many")
@@ -118,15 +122,15 @@ test_that("a weak positive edge joins components before any selection", {
     expect_identical(S4Vectors::mcols(h)$dominant_1, c(TRUE, FALSE, TRUE))
     expect_identical(S4Vectors::mcols(h)$reciprocal_dominant,
                      c(TRUE, FALSE, TRUE))
-    rev <- compareSegmentations(wp04_set(matrix(c(9L, 0L, 1L, 8L), 2L)),
+    rev <- compareSegmentations(comparisonSet(matrix(c(9L, 0L, 1L, 8L), 2L)),
                                 "right", "left")
     expect_equal(sum(S4Vectors::mcols(correspondenceEdges(rev))$weight), 18)
     expect_identical(cellSummary(x, "left")$assigned_mass,
                      cellSummary(rev, "left")$assigned_mass)
 })
 
-test_that("ties remain fraction maxima with mass unresolved on the other side", {
-    x <- wp04_compare(matrix(2L, 1L, 2L), extra = list(
+test_that("tied overlaps all remain maxima, and mass on the other side stays unresolved", {
+    x <- comparisonFixture(matrix(2L, 1L, 2L), extra = list(
         i = c(1L, 1L, NA_integer_), j = c(NA_integer_, NA_integer_, 1L),
         s1 = c("assigned", "assigned", "unassigned"),
         s2 = c("ambiguous", "unassigned", "assigned")))
@@ -142,8 +146,8 @@ test_that("ties remain fraction maxima with mass unresolved on the other side", 
     expect_identical(e$dominant_1, e$fraction_1 == max(e$fraction_1))
 })
 
-test_that("historical empty opposite census preserves positive own denominators", {
-    x <- wp04_compare(matrix(0L, 2L, 0L), extra = list(
+test_that("an empty census on one side keeps the other side's positive denominators", {
+    x <- comparisonFixture(matrix(0L, 2L, 0L), extra = list(
         i = 1:2, j = c(NA_integer_, NA_integer_),
         s1 = c("assigned", "assigned"), s2 = c("unassigned", "ambiguous")))
     expect_identical(cellSummary(x, "left")$assigned_mass, c(1, 1))
@@ -156,7 +160,7 @@ test_that("historical empty opposite census preserves positive own denominators"
     expect_identical(sum(assignmentSummary(x)$n_molecules), 2)
 })
 
-test_that("comparison preserves exact identifier families and source metadata", {
+test_that("comparison keeps exact ID types and source metadata", {
     trace(".from_LLint_to_numeric", where = asNamespace("S4Vectors"),
           tracer = quote(stop("unsafe double conversion")), print = FALSE)
     on.exit(untrace(".from_LLint_to_numeric",
@@ -167,11 +171,10 @@ test_that("comparison preserves exact identifier families and source metadata", 
         on.exit(untrace("as.double.integer64", where = asNamespace("bit64")),
                 add = TRUE)
     }
-    for (kind in c("integer", "character", "LLint", "integer64")) {
-        if (kind == "integer64" && !requireNamespace("bit64", quietly = TRUE)) {
-            next
-        }
-        ids <- id_lab_fixture(kind)$x
+    kinds <- c("integer", "character", "LLint", "integer64")
+    if (!requireNamespace("bit64", quietly = TRUE)) kinds <- kinds[1:3]
+    lapply(kinds, function(kind) {
+        ids <- idLabFixture(kind)$x
         m <- S4Vectors::DataFrame(molecule_id = ids,
                                  feature_id = rep("g", length(ids)))
         run <- S4Vectors::SimpleList(nested = list(seed = 7L),
@@ -186,8 +189,8 @@ test_that("comparison preserves exact identifier families and source metadata", 
         ss <- SegmentationSet(m, list(left = p, right = q), "specimen",
             coordinate_info = S4Vectors::SimpleList(units = "unknown"))
         x <- compareSegmentations(ss, "left", "right")
-        expect_id_lab_exact(cellSummary(x, "left")$cell_id, ids)
-        expect_id_lab_exact(cellSummary(x, "right")$cell_id, ids)
+        expectIdLabExact(cellSummary(x, "left")$cell_id, ids)
+        expectIdLabExact(cellSummary(x, "right")$cell_id, ids)
         expect_identical(S4Vectors::to(correspondenceEdges(x)),
                          rev(seq_along(ids)))
         expect_identical(x@coordinate_info, ss@coordinate_info)
@@ -200,11 +203,12 @@ test_that("comparison preserves exact identifier families and source metadata", 
         expect_identical(y, x)
         expect_true(validObject(y))
         expect_identical(compareSegmentations(ss, "left", "right"), x)
-    }
+        NULL
+    })
 })
 
-test_that("comparison hashes the universe once and does not hash in validity", {
-    ss <- wp04_set()
+test_that("comparison computes the universe fingerprint once and not during validity checks", {
+    ss <- comparisonSet()
     count <- new.env(parent = emptyenv())
     count$n <- 0L
     trace(".universeFingerprint", where = asNamespace("SegStability"),
@@ -221,14 +225,14 @@ test_that("comparison hashes the universe once and does not hash in validity", {
                  "Universe fingerprint")
 })
 
-test_that("labels and census permutations do not establish correspondence", {
+test_that("cell labels and census order never create correspondence", {
     m <- matrix(c(3L, 1L, 2L, 0L), 2L)
-    x <- wp04_compare(m, ids1 = c("same", "other"),
+    x <- comparisonFixture(m, ids1 = c("same", "other"),
                        ids2 = c("other", "same"))
-    y <- wp04_compare(m, ids1 = c("renamed1", "renamed2"),
+    y <- comparisonFixture(m, ids1 = c("renamed1", "renamed2"),
                        ids2 = c("different1", "different2"))
     expect_identical(correspondenceEdges(x), correspondenceEdges(y))
-    z <- wp04_compare(m[2:1, 2:1], ids1 = c("other", "same"),
+    z <- comparisonFixture(m[2:1, 2:1], ids1 = c("other", "same"),
                        ids2 = c("same", "other"))
     keyed <- function(cmp) {
         h <- correspondenceEdges(cmp)
@@ -243,14 +247,20 @@ test_that("labels and census permutations do not establish correspondence", {
     expect_equal(S4Vectors::mcols(correspondenceEdges(x))$weight, c(3, 2, 1))
 })
 
-test_that("comparison validates API, bindings and source integrity", {
-    ss <- wp04_set()
+test_that("Comparison rejects invalid arguments, broken bindings and changed inputs", {
+    ss <- comparisonSet()
     expect_identical(names(formals(compareSegmentations)),
                      c("object", "segmentation1", "segmentation2"))
     expect_error(compareSegmentations(ss, "left", "left"), "distinct")
     expect_error(compareSegmentations(ss, "left", "missing"), "segmentation")
     expect_error(compareSegmentations(ss, NA_character_, "right"), "segmentation")
     expect_error(compareSegmentations(ss, 1L, "right"), "segmentation")
+    x <- compareSegmentations(ss, "left", "right")
+    lapply(list(matrix("left"), structure("left", class = "custom")), function(name) {
+        expect_error(compareSegmentations(ss, name, "right"), "segmentation")
+        expect_error(cellSummary(x, name), "segmentation")
+        NULL
+    })
     expect_error(compareSegmentations(ss@segmentations[[1L]], "left", "right"),
                  "SegmentationSet")
     bad <- ss
@@ -268,5 +278,5 @@ test_that("comparison validates API, bindings and source integrity", {
     expect_identical(provenance(x)$set, provenance(ss))
     expect_identical(provenance(x)$segmentations$left,
                      provenance(ss@segmentations[[1L]]))
-    expect_identical(ss, wp04_set())
+    expect_identical(ss, comparisonSet())
 })

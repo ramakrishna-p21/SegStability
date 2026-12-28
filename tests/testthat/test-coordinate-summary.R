@@ -1,5 +1,5 @@
 # Assisted-by: OpenAI Codex
-test_that("summaries expose exact stored coordinate declarations without gates", {
+test_that("Summaries reproduce stored coordinate declarations without checking registration", {
     records <- list(S4Vectors::SimpleList(),
         S4Vectors::SimpleList(units = "micrometres", origin = NA_character_,
             registration = "UNKNOWN", unknown_integer = NA_integer_,
@@ -10,7 +10,7 @@ test_that("summaries expose exact stored coordinate declarations without gates",
                 history = list(list(name = "declared", parameters = c(1L, 2L)))),
             registration = "declared identity", specimen_id = "specimen"))
     for (info in records) {
-        x <- wp03_set(coordinate_info = info)
+        x <- setFixture(coordinate_info = info)
         cmp <- compareSegmentations(x, "native", "other")
         before <- serialize(list(x, cmp), NULL)
         expect_identical(summary(x)$coordinate_info, info)
